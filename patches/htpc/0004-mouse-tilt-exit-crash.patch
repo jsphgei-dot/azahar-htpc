@@ -1,0 +1,52 @@
+From 821e9c743b69a2fd614a16b77f5b8f136491d1d4 Mon Sep 17 00:00:00 2001
+From: jsphgei-dot <229203862+jsphgei-dot@users.noreply.github.com>
+Date: Tue, 27 Oct 2026 12:06:04 -0700
+Subject: [PATCH] citra_qt: ignore mouse tilt after input shutdown on exit
+
+---
+ src/citra_qt/bootmanager.cpp | 15 +++++++++++----
+ 1 file changed, 11 insertions(+), 4 deletions(-)
+
+diff --git a/src/citra_qt/bootmanager.cpp b/src/citra_qt/bootmanager.cpp
+index 88d90fd..1ae2f8e 100644
+--- a/src/citra_qt/bootmanager.cpp
++++ b/src/citra_qt/bootmanager.cpp
+@@ -593,7 +593,9 @@ void GRenderWindow::mousePressEvent(QMouseEvent* event) {
+         const auto [x, y] = ScaleTouch(pos);
+         this->TouchPressed(x, y);
+     } else if (event->button() == Qt::RightButton) {
+-        InputCommon::GetMotionEmu()->BeginTilt(pos.x(), pos.y());
++        if (auto* motion_emu = InputCommon::GetMotionEmu()) {
++            motion_emu->BeginTilt(pos.x(), pos.y());
++        }
+     }
+     emit MouseActivity();
+ }
+@@ -606,7 +608,9 @@ void GRenderWindow::mouseMoveEvent(QMouseEvent* event) {
+     auto pos = event->pos();
+     const auto [x, y] = ScaleTouch(pos);
+     this->TouchMoved(x, y);
+-    InputCommon::GetMotionEmu()->Tilt(pos.x(), pos.y());
++    if (auto* motion_emu = InputCommon::GetMotionEmu()) {
++        motion_emu->Tilt(pos.x(), pos.y());
++    }
+     emit MouseActivity();
+ }
+ 
+@@ -617,8 +621,11 @@ void GRenderWindow::mouseReleaseEvent(QMouseEvent* event) {
+ 
+     if (event->button() == Qt::LeftButton)
+         this->TouchReleased();
+-    else if (event->button() == Qt::RightButton)
+-        InputCommon::GetMotionEmu()->EndTilt();
++    else if (event->button() == Qt::RightButton) {
++        if (auto* motion_emu = InputCommon::GetMotionEmu()) {
++            motion_emu->EndTilt();
++        }
++    }
+     emit MouseActivity();
+ }
+ 
+-- 
+2.56.0
+
