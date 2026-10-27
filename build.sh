@@ -23,7 +23,7 @@ count=$(gh release list --repo "$repo" --limit 100 --json tagName --jq "[.[] | s
 tag=$version-htpc$((count + 1))
 notes="Azahar $version from Flathub with these patches"$'\n'
 for p in "$here"/patches/htpc/*.patch; do
-    notes+=$'\n'"* $(sed -n 's/^Subject: \(\[PATCH[^]]*\] \)\{0,1\}//p' "$p" | head -1)"
+    notes+=$'\n'"* $(sed -n '/^Subject:/,/^$/p' "$p" | tr -s '\n ' ' ' | sed -E 's/^Subject: (\[PATCH[^]]*\] )?//; s/ $//')"
 done
 gh release create "$tag" "$bundle" --repo "$repo" --title "Azahar $tag" --notes "$notes"
 echo "Released $tag"
