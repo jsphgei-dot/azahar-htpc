@@ -1,0 +1,162 @@
+From f83ad07f57b8749648510555b93f3a856a4dcc12 Mon Sep 17 00:00:00 2001
+From: jsphgei-dot <josephgeiger@drkumoacademy.org>
+Date: Tue, 27 Oct 2026 10:10:15 -0700
+Subject: [PATCH 1/2] desktop: support secondary display layout in the
+ secondary window
+
+---
+ src/citra_qt/citra_qt.cpp                          |  5 ++++-
+ src/citra_qt/configuration/config.cpp              |  2 ++
+ src/common/settings.cpp                            |  5 +++++
+ src/common/settings.h                              | 10 +++++++++-
+ src/core/frontend/emu_window.cpp                   |  6 +++++-
+ src/video_core/renderer_opengl/renderer_opengl.cpp |  4 ++--
+ src/video_core/renderer_vulkan/renderer_vulkan.cpp |  4 ++--
+ 7 files changed, 29 insertions(+), 7 deletions(-)
+
+diff --git a/src/citra_qt/citra_qt.cpp b/src/citra_qt/citra_qt.cpp
+index f8f476c..dbe7763 100644
+--- a/src/citra_qt/citra_qt.cpp
++++ b/src/citra_qt/citra_qt.cpp
+@@ -2849,7 +2849,10 @@ void GMainWindow::UpdateSecondaryWindowVisibility() {
+     if (!emulation_running) {
+         return;
+     }
+-    if (Settings::values.layout_option.GetValue() == Settings::LayoutOption::SeparateWindows) {
++    if (Settings::IsSecondaryWindowEnabled()) {
++        secondary_window->setWindowFlag(
++            Qt::WindowDoesNotAcceptFocus,
++            Settings::values.layout_option.GetValue() != Settings::LayoutOption::SeparateWindows);
+         secondary_window->restoreGeometry(UISettings::values.secondarywindow_geometry);
+         secondary_window->show();
+     } else {
+diff --git a/src/citra_qt/configuration/config.cpp b/src/citra_qt/configuration/config.cpp
+index f22a4d8..e3b6f77 100644
+--- a/src/citra_qt/configuration/config.cpp
++++ b/src/citra_qt/configuration/config.cpp
+@@ -556,6 +556,7 @@ void QtConfig::ReadLayoutValues() {
+     ReadGlobalSetting(Settings::values.layout_option);
+     ReadGlobalSetting(Settings::values.swap_screen);
+     ReadGlobalSetting(Settings::values.upright_screen);
++    ReadGlobalSetting(Settings::values.secondary_display_layout);
+     ReadGlobalSetting(Settings::values.large_screen_proportion);
+     ReadGlobalSetting(Settings::values.screen_gap);
+     ReadGlobalSetting(Settings::values.small_screen_position);
+@@ -1153,6 +1154,7 @@ void QtConfig::SaveLayoutValues() {
+     WriteGlobalSetting(Settings::values.layout_option);
+     WriteGlobalSetting(Settings::values.swap_screen);
+     WriteGlobalSetting(Settings::values.upright_screen);
++    WriteGlobalSetting(Settings::values.secondary_display_layout);
+     WriteGlobalSetting(Settings::values.large_screen_proportion);
+     WriteGlobalSetting(Settings::values.screen_gap);
+     WriteGlobalSetting(Settings::values.small_screen_position);
+diff --git a/src/common/settings.cpp b/src/common/settings.cpp
+index 0b38be1..4ed3fa9 100644
+--- a/src/common/settings.cpp
++++ b/src/common/settings.cpp
+@@ -193,6 +193,11 @@ float Volume() {
+     return values.volume.GetValue();
+ }
+ 
++bool IsSecondaryWindowEnabled() {
++    return values.layout_option.GetValue() == LayoutOption::SeparateWindows ||
++           values.secondary_display_layout.GetValue() != SecondaryDisplayLayout::None;
++}
++
+ void RestoreGlobalState(bool is_powered_on) {
+     // If a game is running, DO NOT restore the global settings state
+     if (is_powered_on) {
+diff --git a/src/common/settings.h b/src/common/settings.h
+index c359136..66ccde2 100644
+--- a/src/common/settings.h
++++ b/src/common/settings.h
+@@ -573,7 +573,12 @@ struct Values {
+     SwitchableSetting<bool> swap_screen{false, Keys::swap_screen};
+     SwitchableSetting<bool> upright_screen{false, Keys::upright_screen};
+     SwitchableSetting<SecondaryDisplayLayout> secondary_display_layout{
+-        SecondaryDisplayLayout::OppositeScreenOnly, Keys::secondary_display_layout};
++#ifdef ANDROID
++        SecondaryDisplayLayout::OppositeScreenOnly,
++#else
++        SecondaryDisplayLayout::None,
++#endif
++        Keys::secondary_display_layout};
+     SwitchableSetting<std::vector<LayoutOption>> layouts_to_cycle{
+         {LayoutOption::Default, LayoutOption::SingleScreen, LayoutOption::LargeScreen,
+          LayoutOption::SideScreen,
+@@ -702,6 +707,9 @@ void SetConfiguringGlobal(bool is_global);
+ 
+ float Volume();
+ 
++/// Whether the desktop secondary window is shown, either for separate windows or a secondary layout
++bool IsSecondaryWindowEnabled();
++
+ void LogSettings();
+ 
+ // Restore the global state of all applicable settings in the Values struct
+diff --git a/src/core/frontend/emu_window.cpp b/src/core/frontend/emu_window.cpp
+index c36e2a5..e963b4f 100644
+--- a/src/core/frontend/emu_window.cpp
++++ b/src/core/frontend/emu_window.cpp
+@@ -270,9 +270,13 @@ void EmuWindow::UpdateCurrentFramebufferLayout(u32 width, u32 height, bool is_po
+     }
+ #ifdef ANDROID
+     if (is_secondary) {
++#else
++    if (is_secondary && layout_option != Settings::LayoutOption::SeparateWindows &&
++        Settings::values.secondary_display_layout.GetValue() !=
++            Settings::SecondaryDisplayLayout::None) {
++#endif
+         layout = Layout::AndroidSecondaryLayout(width, height);
+     }
+-#endif
+ 
+     if (render_full_stereo) {
+         layout.width = width * 2;
+diff --git a/src/video_core/renderer_opengl/renderer_opengl.cpp b/src/video_core/renderer_opengl/renderer_opengl.cpp
+index 2e5db7c..3058779 100644
+--- a/src/video_core/renderer_opengl/renderer_opengl.cpp
++++ b/src/video_core/renderer_opengl/renderer_opengl.cpp
+@@ -104,7 +104,7 @@ void RendererOpenGL::SwapBuffers() {
+         secondaryWindowEnabled = false;
+     }
+ #else
+-    if (Settings::values.layout_option.GetValue() == Settings::LayoutOption::SeparateWindows) {
++    if (Settings::IsSecondaryWindowEnabled()) {
+         ASSERT(secondary_window);
+         secondaryWindowEnabled = true;
+     } else {
+@@ -134,7 +134,7 @@ void RendererOpenGL::SwapBuffers() {
+         secondary_window->PollEvents();
+     }
+ #else
+-    if (Settings::values.layout_option.GetValue() == Settings::LayoutOption::SeparateWindows) {
++    if (Settings::IsSecondaryWindowEnabled()) {
+         ASSERT(secondary_window);
+         const auto& secondary_layout = secondary_window->GetFramebufferLayout();
+         isSecondaryWindow = true;
+diff --git a/src/video_core/renderer_vulkan/renderer_vulkan.cpp b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
+index 8de89bd..b082f6e 100644
+--- a/src/video_core/renderer_vulkan/renderer_vulkan.cpp
++++ b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
+@@ -1127,7 +1127,7 @@ void RendererVulkan::SwapBuffers() {
+     system.perf_stats->StartSwap();
+     screenRendered = false;
+ #ifndef ANDROID
+-    if (Settings::values.layout_option.GetValue() == Settings::LayoutOption::SeparateWindows) {
++    if (Settings::IsSecondaryWindowEnabled()) {
+         ASSERT(secondary_window);
+         secondaryWindowEnabled = true;
+     } else {
+@@ -1149,7 +1149,7 @@ void RendererVulkan::SwapBuffers() {
+     isSecondaryWindow = false;
+     RenderToWindow(main_present_window, layout, false);
+ #ifndef ANDROID
+-    if (Settings::values.layout_option.GetValue() == Settings::LayoutOption::SeparateWindows) {
++    if (Settings::IsSecondaryWindowEnabled()) {
+         ASSERT(secondary_window);
+         const auto& secondary_layout = secondary_window->GetFramebufferLayout();
+         if (!secondary_present_window_ptr) {
+-- 
+2.56.0
+
