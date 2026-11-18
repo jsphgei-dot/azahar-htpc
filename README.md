@@ -1,6 +1,6 @@
 # azahar-htpc
 
-The Flathub build of Azahar with patches the HTPC suite needs. The suite installs the latest release in
+The Flathub build of Azahar with patches that [Sofabox](https://github.com/jsphgei-dot/htpc) needs. Sofabox installs the latest release in
 place of Flathub Azahar for the user, so configs, saves and Steam shortcuts keep working.
 
 ## Patches
@@ -27,3 +27,7 @@ builds the bundle on this machine (about 30 minutes the first time) and uploads 
 Copy the `azahar` module source URL and sha256 from the Flathub manifest at
 https://github.com/flathub/org.azahar_emu.Azahar into `org.azahar_emu.Azahar.json`, check the patches
 still apply, then release.
+
+## License
+
+The patches are under the GNU General Public License version 2 or later, the same as Azahar, see [LICENSE](LICENSE). Not affiliated with or endorsed by the Azahar project.
