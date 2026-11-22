@@ -1,0 +1,48 @@
+From 88fd73ae8efd977c53f3fd981a072a63912675f6 Mon Sep 17 00:00:00 2001
+From: jsphgei-dot <josephgeiger@drkumoacademy.org>
+Date: Sun, 22 Nov 2026 01:10:49 -0800
+Subject: [PATCH 3/3] video_core: stop the vulkan present thread before freeing its
+ frames
+
+---
+ src/video_core/renderer_vulkan/renderer_vulkan.cpp   | 3 +++
+ src/video_core/renderer_vulkan/vk_present_window.cpp | 8 ++++++++
+ 2 files changed, 11 insertions(+)
+
+diff --git a/src/video_core/renderer_vulkan/renderer_vulkan.cpp b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
+index 201fd99..93022a0 100644
+--- a/src/video_core/renderer_vulkan/renderer_vulkan.cpp
++++ b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
+@@ -139,6 +139,9 @@ RendererVulkan::~RendererVulkan() {
+     vk::Device device = instance.GetDevice();
+     scheduler.Finish();
+     main_present_window.WaitPresent();
++    if (secondary_present_window_ptr) {
++        secondary_present_window_ptr->WaitPresent();
++    }
+     device.waitIdle();
+ 
+     device.destroyShaderModule(present_vertex_shader);
+diff --git a/src/video_core/renderer_vulkan/vk_present_window.cpp b/src/video_core/renderer_vulkan/vk_present_window.cpp
+index 91ceba7..c5d6230 100644
+--- a/src/video_core/renderer_vulkan/vk_present_window.cpp
++++ b/src/video_core/renderer_vulkan/vk_present_window.cpp
+@@ -154,7 +154,15 @@ PresentWindow::PresentWindow(Frontend::EmuWindow& emu_window_, const Instance& i
+ 
+ PresentWindow::~PresentWindow() {
+     scheduler.Finish();
++    // The present thread uses the frames and command pool freed below, so it has to finish its
++    // queued frames and exit first.
++    if (present_thread.joinable()) {
++        WaitPresent();
++        present_thread.request_stop();
++        present_thread.join();
++    }
+     const vk::Device device = instance.GetDevice();
++    device.waitIdle();
+     // If the window is destroyed before the next_surface is
+     // consumed, make sure to destroy it here to prevent a
+     // resource leak.
+-- 
+2.56.1
+
