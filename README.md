@@ -10,6 +10,8 @@ place of Flathub Azahar for the user, so configs, saves and Steam shortcuts keep
   `secondary_display_layout\default=false` under `[Layout]` in `qt-config.ini`.
 * `0002-game-list-exit-crash.patch` stops Azahar crashing on exit while the game list is still scanning a
   slow folder.
+* `0003-present-thread-exit-crash.patch` stops Azahar crashing on close by ending the Vulkan present thread
+  before the frames and command pool it uses are freed.
 
 ## Releasing
 
