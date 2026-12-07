@@ -1,0 +1,77 @@
+From c92579fcbafefac7b88cdd8992e733a4fe399fea Mon Sep 17 00:00:00 2001
+From: Joseph Geiger <jsphgeiger@gmail.com>
+Date: Sun, 6 Dec 2026 17:48:04 -0800
+Subject: [PATCH] citra_qt: skip mouse and key input once input is shut down
+
+The main window's close shuts input down while the render window can still
+get mouse and key events, and those used the freed motion emulator and
+keyboard, crashing on close with SIGSEGV in MotionEmu::Tilt.
+---
+ src/citra_qt/bootmanager.cpp | 26 +++++++++++++++++++-------
+ 1 file changed, 19 insertions(+), 7 deletions(-)
+
+diff --git a/src/citra_qt/bootmanager.cpp b/src/citra_qt/bootmanager.cpp
+index 79997e4..7019a4d 100644
+--- a/src/citra_qt/bootmanager.cpp
++++ b/src/citra_qt/bootmanager.cpp
+@@ -530,11 +530,16 @@ void GRenderWindow::closeEvent(QCloseEvent* event) {
+ }
+ 
+ void GRenderWindow::keyPressEvent(QKeyEvent* event) {
+-    InputCommon::GetKeyboard()->PressKey(event->key());
++    // Input is shut down when the main window closes, and events can still reach this window after
++    if (auto* keyboard = InputCommon::GetKeyboard()) {
++        keyboard->PressKey(event->key());
++    }
+ }
+ 
+ void GRenderWindow::keyReleaseEvent(QKeyEvent* event) {
+-    InputCommon::GetKeyboard()->ReleaseKey(event->key());
++    if (auto* keyboard = InputCommon::GetKeyboard()) {
++        keyboard->ReleaseKey(event->key());
++    }
+ }
+ 
+ void GRenderWindow::mousePressEvent(QMouseEvent* event) {
+@@ -547,7 +552,9 @@ void GRenderWindow::mousePressEvent(QMouseEvent* event) {
+         const auto [x, y] = ScaleTouch(pos);
+         this->TouchPressed(x, y);
+     } else if (event->button() == Qt::RightButton) {
+-        InputCommon::GetMotionEmu()->BeginTilt(pos.x(), pos.y());
++        if (auto* motion_emu = InputCommon::GetMotionEmu()) {
++            motion_emu->BeginTilt(pos.x(), pos.y());
++        }
+     }
+     emit MouseActivity();
+ }
+@@ -560,7 +567,9 @@ void GRenderWindow::mouseMoveEvent(QMouseEvent* event) {
+     auto pos = event->pos();
+     const auto [x, y] = ScaleTouch(pos);
+     this->TouchMoved(x, y);
+-    InputCommon::GetMotionEmu()->Tilt(pos.x(), pos.y());
++    if (auto* motion_emu = InputCommon::GetMotionEmu()) {
++        motion_emu->Tilt(pos.x(), pos.y());
++    }
+     emit MouseActivity();
+ }
+ 
+@@ -569,10 +578,13 @@ void GRenderWindow::mouseReleaseEvent(QMouseEvent* event) {
+         return; // touch input is handled in TouchEndEvent
+     }
+ 
+-    if (event->button() == Qt::LeftButton)
++    if (event->button() == Qt::LeftButton) {
+         this->TouchReleased();
+-    else if (event->button() == Qt::RightButton)
+-        InputCommon::GetMotionEmu()->EndTilt();
++    } else if (event->button() == Qt::RightButton) {
++        if (auto* motion_emu = InputCommon::GetMotionEmu()) {
++            motion_emu->EndTilt();
++        }
++    }
+     emit MouseActivity();
+ }
+ 
+-- 
+2.56.1
+

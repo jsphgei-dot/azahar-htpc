@@ -12,6 +12,8 @@ place of Flathub Azahar for the user, so configs, saves and Steam shortcuts keep
   slow folder.
 * `0003-present-thread-exit-crash.patch` stops Azahar crashing on close by ending the Vulkan present thread
   before the frames and command pool it uses are freed.
+* `0004-input-shutdown-exit-crash.patch` stops Azahar crashing on close when a mouse or key event reaches
+  the game window after the main window has shut input down.
 
 ## Releasing
 

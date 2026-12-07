@@ -112,7 +112,8 @@
                     "paths": [
                         "patches/htpc/0001-secondary-display-layout.patch",
                         "patches/htpc/0002-game-list-exit-crash.patch",
-                        "patches/htpc/0003-present-thread-exit-crash.patch"
+                        "patches/htpc/0003-present-thread-exit-crash.patch",
+                        "patches/htpc/0004-input-shutdown-exit-crash.patch"
                     ]
                 },
                 {
