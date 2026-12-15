@@ -1,7 +1,7 @@
-From 048dd4ca94afbf0a5062deae0e2c8568d1200aa5 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Joseph Geiger <josephgeiger@drkumoacademy.org>
 Date: Tue, 27 Oct 2026 10:39:57 -0700
-Subject: [PATCH 2/2] citra_qt: stop the game list worker from touching freed
+Subject: [PATCH 2/5] citra_qt: stop the game list worker from touching freed
  state on exit
 
 ---
@@ -10,7 +10,7 @@ Subject: [PATCH 2/2] citra_qt: stop the game list worker from touching freed
  2 files changed, 9 insertions(+)
 
 diff --git a/src/citra_qt/game_list_worker.cpp b/src/citra_qt/game_list_worker.cpp
-index aa9f612..da8c433 100644
+index aa9f6126..da8c4331 100644
 --- a/src/citra_qt/game_list_worker.cpp
 +++ b/src/citra_qt/game_list_worker.cpp
 @@ -86,6 +86,12 @@ void GameListWorker::AddFstEntriesToGameList(const std::string& dir_path, unsign
@@ -35,7 +35,7 @@ index aa9f612..da8c433 100644
      stop_processing = true;
  }
 diff --git a/src/citra_qt/game_list_worker.h b/src/citra_qt/game_list_worker.h
-index e762a73..4a5dff1 100644
+index e762a73b..4a5dff19 100644
 --- a/src/citra_qt/game_list_worker.h
 +++ b/src/citra_qt/game_list_worker.h
 @@ -10,6 +10,7 @@
@@ -52,6 +52,3 @@ index e762a73..4a5dff1 100644
      std::atomic_bool stop_processing;
 +    std::mutex cancel_mutex;
  };
--- 
-2.56.0
-
