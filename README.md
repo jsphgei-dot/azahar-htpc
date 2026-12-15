@@ -43,6 +43,20 @@ The first build takes about 30 minutes. Later builds reuse compiled files throug
 
 Then build, test and release.
 
+## Automatic updates
+
+`.github/workflows/update.yml` runs every day. When upstream Azahar has a newer release (alphas and release
+candidates too while the `FOLLOW_PRERELEASES` variable is `true`, Flathub's stable releases otherwise), it:
+
+* checks the patches, and opens an issue instead of building when one needs reworking,
+* builds with a cached ccache, starts the app headless as a smoke test, and commits the synced manifest,
+* releases the bundle signed with the `AZAHAR_SIGNING_KEY` secret, as a prerelease when upstream's is one,
+* opens a pull request in the suite repo that moves Nightly's `linux/suite/azahar-release` to it (`HTPC_TOKEN` secret).
+  It still needs a live dual screen test before it's merged.
+
+After that it deletes releases no branch or tag of the suite uses once they're 30 days old, keeping the newest
+(`tools/prune_releases.py`).
+
 ## License
 
 The patches are under Azahar's own license (GPL, see [upstream](https://github.com/azahar-emu/azahar)). Each release
