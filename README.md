@@ -16,6 +16,8 @@ Azahar, so configs, saves and Steam shortcuts keep working.
   ignored (`0004`).
 * **Closing the bottom screen window closes Azahar,** like closing the main window, instead of stopping the game and
   leaving the game list open (`0005`).
+* **Audio stretching stays on by default** (`0006`). Azahar 2127 turned it off to cut sound latency, which turns any
+  slowdown into crackling; stretching delays only the sound, not input.
 * **Everything else is Flathub's:** the manifest is Flathub's with the patch list and
   CMake's ccache launcher added (Flathub's build uses clang, which flatpak-builder's `--ccache` doesn't wrap), and `build.sh` builds it as a
   release bundle.

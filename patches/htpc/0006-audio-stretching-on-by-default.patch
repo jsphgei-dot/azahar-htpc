@@ -1,0 +1,27 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: jsphgei-dot <229203862+jsphgei-dot@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 01:21:55 -0800
+Subject: [PATCH 6/6] settings: keep audio stretching on by default
+
+Upstream turned audio stretching off by default in 18c7ff1060 ("Improve several
+latency sources") to shave sound latency. Without it, any moment the emulation
+thread falls behind turns into audible clipping, which happens on modest PCs in
+touch heavy games such as Nintendogs + Cats. Stretching only delays sound a
+little; input timing is unchanged. Restore the old default.
+
+---
+ src/common/settings.h | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/common/settings.h b/src/common/settings.h
+--- a/src/common/settings.h
++++ b/src/common/settings.h
+@@ -679,7 +679,7 @@
+     // Audio
+     bool audio_muted;
+     SwitchableSetting<AudioEmulation> audio_emulation{AudioEmulation::HLE, Keys::audio_emulation};
+-    SwitchableSetting<bool> enable_audio_stretching{false, Keys::enable_audio_stretching};
++    SwitchableSetting<bool> enable_audio_stretching{true, Keys::enable_audio_stretching};
+     SwitchableSetting<bool> enable_realtime_audio{false, Keys::enable_realtime_audio};
+     SwitchableSetting<float, true> volume{1.f, 0.f, 1.f, Keys::volume};
+     Setting<AudioCore::SinkType> output_type{AudioCore::SinkType::Auto, Keys::output_type};
