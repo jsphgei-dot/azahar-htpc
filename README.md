@@ -14,6 +14,8 @@ Azahar, so configs, saves and Steam shortcuts keep working.
   (`0003`).
 * **No crash on close from late input:** mouse and key events that reach the game window after input shut down are
   ignored (`0004`).
+* **Closing the bottom screen window closes Azahar,** like closing the main window, instead of stopping the game and
+  leaving the game list open (`0005`).
 * **Everything else is Flathub's:** the manifest is Flathub's with the patch list added, and `build.sh` builds it as a
   release bundle.
 
