@@ -12,7 +12,7 @@ mkdir -p "$work"
 flatpak install --user -y --noninteractive flathub org.flatpak.Builder
 # The builder runs in its own sandbox so it is pointed at the user flatpak folder to find the SDK
 flatpak run --env=FLATPAK_USER_DIR="$HOME/.local/share/flatpak" --command=flatpak-builder org.flatpak.Builder \
-    --user --install-deps-from=flathub --force-clean --disable-rofiles-fuse \
+    --user --install-deps-from=flathub --force-clean --disable-rofiles-fuse --ccache \
     --state-dir="$work/state" --repo="$work/repo" "$work/build" "$here/$app.json"
 flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo "$work/repo" "$bundle" "$app"
 echo "Built $bundle"
