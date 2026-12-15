@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds the patched Azahar flatpak bundle. --release also uploads it as the next GitHub release, and --upload only
 # uploads the bundle already built (CI tests it in between). PRERELEASE=1 marks the release as a prerelease, and
-# BUILD_JOBS caps the compile jobs
+# BUILD_JOBS caps the compile jobs. A release is signed with the key in AZAHAR_SIGNING_KEY_FILE (default
+# ~/.ssh/azahar-htpc-signing), since the suite installs only a bundle signed by it
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -22,6 +23,10 @@ echo "Built $bundle"
 fi
 
 [ "${1:-}" = "--release" ] || [ "${1:-}" = "--upload" ] || exit 0
+key=${AZAHAR_SIGNING_KEY_FILE:-$HOME/.ssh/azahar-htpc-signing}
+[ -f "$key" ] || { echo "no signing key at $key, so nothing was released" >&2; exit 1; }
+rm -f "$bundle.sig"
+ssh-keygen -q -Y sign -f "$key" -n azahar-htpc "$bundle"
 version=$(grep -oP 'releases/download/\K[^/]+' "$here/$app.json" | head -1)
 count=$(gh release list --repo "$repo" --limit 100 --json tagName --jq "[.[] | select(.tagName | startswith(\"$version-htpc\"))] | length")
 tag=$version-htpc$((count + 1))
@@ -31,5 +36,5 @@ for p in "$here"/patches/htpc/*.patch; do
 done
 pre=()
 [ "${PRERELEASE:-}" = 1 ] && pre=(--prerelease)
-gh release create "$tag" "$bundle" --repo "$repo" --title "Azahar $tag" --notes "$notes" "${pre[@]}"
+gh release create "$tag" "$bundle" "$bundle.sig" --repo "$repo" --title "Azahar $tag" --notes "$notes" "${pre[@]}"
 echo "Released $tag"
