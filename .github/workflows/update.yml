@@ -1,0 +1,163 @@
+# Follows new Azahar releases: syncs the manifest with Flathub's (or an upstream alpha or release candidate when the
+# FOLLOW_PRERELEASES variable is true), checks the htpc patches, builds and smoke tests the bundle, then releases it.
+# With the HTPC_TOKEN secret it also opens a pull request that moves the suite's pin on nightly. The owner merges it
+# after a live test. Broken patches open an issue instead of releasing.
+name: update
+
+on:
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Build and release even when the version hasn't changed
+        type: boolean
+        default: false
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # Step conditions can't read secrets, so this says whether the suite pin token is set
+      HAS_HTPC_TOKEN: ${{ secrets.HTPC_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Find the version to build
+        id: version
+        run: |
+          current=$(grep -oP 'releases/download/\K[^/]+' org.azahar_emu.Azahar.json | head -1)
+          if [ "${{ vars.FOLLOW_PRERELEASES }}" = true ]; then
+            # Newest upstream release, alphas and release candidates included
+            latest=$(gh release list --repo azahar-emu/azahar --limit 20 --json tagName,publishedAt,isDraft \
+              --jq '[.[] | select(.isDraft | not)] | sort_by(.publishedAt) | last | .tagName')
+            pre=$(gh release view "$latest" --repo azahar-emu/azahar --json isPrerelease --jq .isPrerelease)
+            python3 tools/sync_flathub.py --upstream "$latest"
+          else
+            latest=$(python3 tools/sync_flathub.py)
+            pre=false
+          fi
+          echo "current=$current latest=$latest prerelease=$pre"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$pre" >> "$GITHUB_OUTPUT"
+          if [ "$latest" != "$current" ] || [ "${{ inputs.force }}" = true ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check the patches
+        if: steps.version.outputs.build
+        run: |
+          if ! tools/check_patches.sh report.md; then
+            cat report.md
+            title="Patches need work for Azahar ${{ steps.version.outputs.latest }}"
+            if [ -z "$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[].number')" ]; then
+              gh issue create --title "$title" --body-file report.md
+            fi
+            exit 1
+          fi
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up Flatpak
+        if: steps.version.outputs.build
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q flatpak xvfb
+          # Ubuntu 24.04 blocks the unprivileged user namespaces bubblewrap needs
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
+      - name: Restore the compiler cache
+        if: steps.version.outputs.build
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/azahar-htpc/state/ccache
+          key: ccache-${{ steps.version.outputs.latest }}-${{ hashFiles('patches/htpc/*.patch') }}-${{ github.run_id }}
+          restore-keys: |
+            ccache-${{ steps.version.outputs.latest }}-
+            ccache-
+
+      - name: Build
+        if: steps.version.outputs.build
+        run: ./build.sh
+
+      - name: Smoke test
+        if: steps.version.outputs.build
+        run: |
+          flatpak install --user -y --noninteractive --bundle ~/.cache/azahar-htpc/azahar-htpc.flatpak
+          # No GPU here, so software Vulkan. Passing means Azahar started and was still running after 30 s
+          set +e
+          xvfb-run -a timeout 30 flatpak run --command=azahar org.azahar_emu.Azahar
+          code=$?
+          set -e
+          log=$(ls ~/.var/app/org.azahar_emu.Azahar/data/azahar-emu/log/azahar_log.txt 2>/dev/null || true)
+          [ -n "$log" ] && head -20 "$log"
+          [ "$code" = 124 ] || { echo "Azahar exited with $code before 30 s"; exit 1; }
+          [ -n "$log" ] && grep -q 'Azahar Version' "$log"
+
+      - name: Commit the synced manifest
+        if: steps.version.outputs.build
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A org.azahar_emu.Azahar.json org.azahar_emu.Azahar.metainfo.xml azahar-launcher.sh patches
+          git diff --cached --quiet || { git commit -m "build: azahar ${{ steps.version.outputs.latest }} from flathub" && git push; }
+
+      - name: Release
+        if: steps.version.outputs.build
+        id: release
+        env:
+          AZAHAR_SIGNING_KEY: ${{ secrets.AZAHAR_SIGNING_KEY }}
+        run: |
+          [ "${{ steps.version.outputs.prerelease }}" = true ] && export PRERELEASE=1
+          # The suite installs only a bundle signed by this key, so without it nothing is released
+          export AZAHAR_SIGNING_KEY_FILE=$RUNNER_TEMP/signing-key
+          (umask 077; printf '%s\n' "$AZAHAR_SIGNING_KEY" > "$AZAHAR_SIGNING_KEY_FILE")
+          ./build.sh --upload | tee release.log
+          rm -f "$AZAHAR_SIGNING_KEY_FILE"
+          echo "tag=$(grep -oP '^Released \K\S+' release.log)" >> "$GITHUB_OUTPUT"
+
+      - name: Open the suite pin pull request
+        if: steps.version.outputs.build && env.HAS_HTPC_TOKEN == 'true'
+        env:
+          HTPC_TOKEN: ${{ secrets.HTPC_TOKEN }}
+        run: |
+          tag=${{ steps.release.outputs.tag }}
+          git clone --quiet --branch nightly "https://x-access-token:$HTPC_TOKEN@github.com/jsphgei-dot/htpc" htpc
+          cd htpc
+          git switch -c "azahar/$tag"
+          echo "$tag" > linux/suite/azahar-release
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qam "build: move the patched azahar release to $tag"
+          git push -q origin "azahar/$tag"
+          GH_TOKEN=$HTPC_TOKEN gh pr create --repo jsphgei-dot/htpc --base nightly --head "azahar/$tag" \
+            --title "build: move the patched azahar release to $tag" \
+            --body "Built and smoke tested by azahar-htpc CI. Needs a live dual screen test before merging (TESTING.md \`azahar\`)."
+
+  prune:
+    needs: update
+    if: always()
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HTPC_TOKEN: ${{ secrets.HTPC_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      # The suite repo is private, so its pins can only be read with the token, and nothing is deleted without them
+      - name: Delete unpinned builds over 30 days old
+        run: |
+          if [ -z "$HTPC_TOKEN" ]; then
+            echo "::notice::No HTPC_TOKEN secret, so the suite's pins can't be read and no builds were deleted"
+            exit 0
+          fi
+          python3 tools/prune_releases.py
