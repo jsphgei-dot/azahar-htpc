@@ -1,7 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: jsphgei-dot <229203862+jsphgei-dot@users.noreply.github.com>
 Date: Mon, 14 Dec 2026 22:01:14 -0800
-Subject: [PATCH] citra_qt: close azahar when the bottom screen window closes
+Subject: [PATCH 5/5] citra_qt: close azahar when the bottom screen window
+ closes
 
 Closing the separate bottom screen window only stopped the game and left the
 game list open in its own window, while closing the main window closes Azahar.
@@ -9,13 +10,14 @@ A controller close combo landing on the bottom screen window then left a stray
 game list behind. Closing either game window now closes Azahar. The game still
 stops inside the close, before the window hides, as it did before.
 ---
- src/citra_qt/citra_qt.cpp | 6 +++++-
- 1 file changed, 5 insertions(+), 1 deletion(-)
+ src/citra_qt/citra_qt.cpp | 6 ++++++
+ 1 file changed, 6 insertions(+)
 
 diff --git a/src/citra_qt/citra_qt.cpp b/src/citra_qt/citra_qt.cpp
+index 30d0e536..26888667 100644
 --- a/src/citra_qt/citra_qt.cpp
 +++ b/src/citra_qt/citra_qt.cpp
-@@ -1581,6 +1581,11 @@
+@@ -1693,6 +1693,11 @@ void GMainWindow::BootGame(const QString& filename) {
  
      connect(render_window, &GRenderWindow::Closed, this, &GMainWindow::OnStopGame);
      connect(render_window, &GRenderWindow::MouseActivity, this, &GMainWindow::OnMouseActivity);
@@ -27,7 +29,7 @@ diff --git a/src/citra_qt/citra_qt.cpp b/src/citra_qt/citra_qt.cpp
      connect(secondary_window, &GRenderWindow::Closed, this, &GMainWindow::OnStopGame);
      connect(secondary_window, &GRenderWindow::MouseActivity, this, &GMainWindow::OnMouseActivity);
  
-@@ -1687,6 +1692,7 @@
+@@ -1801,6 +1806,7 @@ void GMainWindow::ShutdownGame() {
      // The emulation is stopped, so closing the window or not does not matter anymore
      disconnect(render_window, &GRenderWindow::Closed, this, &GMainWindow::OnStopGame);
      disconnect(secondary_window, &GRenderWindow::Closed, this, &GMainWindow::OnStopGame);
@@ -35,6 +37,3 @@ diff --git a/src/citra_qt/citra_qt.cpp b/src/citra_qt/citra_qt.cpp
  
      render_window->hide();
      secondary_window->hide();
--- 
-2.56.1
-

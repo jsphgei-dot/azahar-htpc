@@ -4,7 +4,7 @@
   <name>Azahar</name>
   <summary>Open-source 3DS emulator project based on Citra.</summary>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>GPL-2.0</project_license>
+  <project_license>GPL-3.0-or-later</project_license>
   <content_rating type="oars-1.1">
     <content_attribute id="social-chat">moderate</content_attribute>
   </content_rating>
@@ -30,6 +30,14 @@
     <screenshot><caption>A screenshot of Metroid: Samus Returns</caption><image>https://raw.githubusercontent.com/azahar-emu/branding/502e4178456f04dc16946a1338ef56d83237ac55/screenshots/metroid-samus-returns.png</image></screenshot>
   </screenshots>
   <releases>
+
+    <release version="2127.1.1" date="2026-12-14">
+      <url>https://github.com/azahar-emu/azahar/releases/tag/2127.1.1</url>
+    </release>
+
+    <release version="2127.1" date="2026-11-29">
+      <url>https://github.com/azahar-emu/azahar/releases/tag/2127.1</url>
+    </release>
 
     <release version="2126.2" date="2026-10-09">
       <url>https://github.com/azahar-emu/azahar/releases/tag/2126.2</url>
