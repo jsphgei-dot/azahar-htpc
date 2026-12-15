@@ -56,6 +56,12 @@ echo '$payload' | base64 -d | tar -xz -C azahar-htpc
 # One job per core. flatpak-builder also holds ninja back while the load is over twice the jobs, and a WSL VM's load
 # counts its other distros (Docker Desktop's among them), so fewer jobs there left the build running about one at a time
 jobs=\$(nproc)
+# One build at a time in the WSL VM: the sunshine-htpc runner distro takes the same lock (/mnt/wsl is shared by every
+# distro), since two builds together ran the VM out of memory and stalled both
+if [ -d /mnt/wsl ]; then
+    exec 9>/mnt/wsl/htpc-build.lock
+    flock -n 9 || { echo "waiting for the other build on this PC"; flock 9; }
+fi
 echo "building with \$jobs jobs on \$(nproc) cores"
 BUILD_JOBS=\$jobs ./azahar-htpc/build.sh
 w=\${XDG_CACHE_HOME:-\$HOME/.cache}/azahar-htpc
