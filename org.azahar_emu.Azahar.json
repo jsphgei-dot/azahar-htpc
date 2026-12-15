@@ -117,7 +117,8 @@
                         "patches/htpc/0002-game-list-exit-crash.patch",
                         "patches/htpc/0003-present-thread-exit-crash.patch",
                         "patches/htpc/0004-input-shutdown-exit-crash.patch",
-                        "patches/htpc/0005-secondary-window-close-closes-azahar.patch"
+                        "patches/htpc/0005-secondary-window-close-closes-azahar.patch",
+                        "patches/htpc/0006-audio-stretching-on-by-default.patch"
                     ]
                 },
                 {
