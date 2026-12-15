@@ -1,29 +1,40 @@
 # azahar-htpc
 
-The Flathub build of Azahar with patches the HTPC suite needs. The suite installs the latest release in
-place of Flathub Azahar for the user, so configs, saves and Steam shortcuts keep working.
+The Flathub build of [Azahar](https://github.com/azahar-emu/azahar) with a few patches for couch play on a TV with a
+second screen. The [HTPC suite](https://github.com/jsphgei-dot/htpc) installs the latest release in place of Flathub
+Azahar, so configs, saves and Steam shortcuts keep working.
 
-## Patches
+## Changes from Flathub Azahar
 
-* `0001-secondary-display-layout.patch` lets the desktop secondary window show its own layout, such as the
-  bottom screen only, while the main window keeps its layout. Set `secondary_display_layout=2` with
+* **Bottom screen in its own window:** the secondary window can show its own layout, such as the bottom screen only,
+  while the main window keeps its layout (`0001`). Set `secondary_display_layout=2` with
   `secondary_display_layout\default=false` under `[Layout]` in `qt-config.ini`.
-* `0002-game-list-exit-crash.patch` stops Azahar crashing on exit while the game list is still scanning a
-  slow folder.
-* `0003-present-thread-exit-crash.patch` stops Azahar crashing on close by ending the Vulkan present thread
-  before the frames and command pool it uses are freed.
-* `0004-input-shutdown-exit-crash.patch` stops Azahar crashing on close when a mouse or key event reaches
-  the game window after the main window has shut input down.
+* **No crash on exit while the game list scans** a slow folder (`0002`).
+* **No crash on close from the Vulkan present thread:** it stops before the frames and command pool it uses are freed
+  (`0003`).
+* **No crash on close from late input:** mouse and key events that reach the game window after input shut down are
+  ignored (`0004`).
+* **Everything else is Flathub's:** the manifest is Flathub's with the patch list added, and `build.sh` builds it as a
+  release bundle.
 
-## Releasing
+## Building and releasing
 
-    ./build.sh --release
+    ./build.sh            # builds ~/.cache/azahar-htpc/azahar-htpc.flatpak
+    ./build.sh --release  # also uploads it as the next <azahar version>-htpc<n> release
 
-builds the bundle on this machine (about 30 minutes the first time) and uploads it as the next
-`<azahar version>-htpc<n>` release. Without `--release` it only builds.
+The first build takes about 30 minutes. Later builds reuse compiled files through ccache and take a few minutes.
 
 ## Moving to a new Azahar version
 
-Copy the `azahar` module source URL and sha256 from the Flathub manifest at
-https://github.com/flathub/org.azahar_emu.Azahar into `org.azahar_emu.Azahar.json`, check the patches
-still apply, then release.
+    tools/sync_flathub.py                 # Flathub's newest version
+    tools/sync_flathub.py --upstream TAG  # an alpha or release candidate Flathub doesn't package
+    tools/check_patches.sh                # whether each patch applies, is already upstream, or needs reworking
+
+Then build, test and release.
+
+## License
+
+The patches are under Azahar's own license (GPL, see [upstream](https://github.com/azahar-emu/azahar)). Each release
+is built from the manifest and patches at its tag, from Azahar's published source for that version.
+
+<sub>this code was made using ai assistance</sub>
