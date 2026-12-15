@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds the patched Azahar flatpak bundle. --release also uploads it as the next GitHub release, and --upload only
-# uploads the bundle already built (CI tests it in between). PRERELEASE=1 marks the release as a prerelease
+# uploads the bundle already built (CI tests it in between). PRERELEASE=1 marks the release as a prerelease, and
+# BUILD_JOBS caps the compile jobs
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -14,7 +15,7 @@ if [ "${1:-}" != "--upload" ]; then
 flatpak install --user -y --noninteractive flathub org.flatpak.Builder
 # The builder runs in its own sandbox so it is pointed at the user flatpak folder to find the SDK
 flatpak run --env=FLATPAK_USER_DIR="$HOME/.local/share/flatpak" --command=flatpak-builder org.flatpak.Builder \
-    --user --install-deps-from=flathub --force-clean --disable-rofiles-fuse --ccache \
+    --user --install-deps-from=flathub --force-clean --disable-rofiles-fuse --ccache ${BUILD_JOBS:+--jobs="$BUILD_JOBS"} \
     --state-dir="$work/state" --repo="$work/repo" "$work/build" "$here/$app.json"
 flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo "$work/repo" "$bundle" "$app"
 echo "Built $bundle"

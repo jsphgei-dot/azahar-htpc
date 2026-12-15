@@ -16,13 +16,22 @@ Azahar, so configs, saves and Steam shortcuts keep working.
   ignored (`0004`).
 * **Closing the bottom screen window closes Azahar,** like closing the main window, instead of stopping the game and
   leaving the game list open (`0005`).
-* **Everything else is Flathub's:** the manifest is Flathub's with the patch list added, and `build.sh` builds it as a
+* **Everything else is Flathub's:** the manifest is Flathub's with the patch list and
+  CMake's ccache launcher added (Flathub's build uses clang, which flatpak-builder's `--ccache` doesn't wrap), and `build.sh` builds it as a
   release bundle.
 
 ## Building and releasing
 
     ./build.sh            # builds ~/.cache/azahar-htpc/azahar-htpc.flatpak
     ./build.sh --release  # also uploads it as the next <azahar version>-htpc<n> release
+    ./build.sh --upload   # uploads the bundle already built
+
+`BUILD_JOBS=n` caps the compile jobs.
+
+To build on a faster PC, name it in `~/.config/azahar-htpc/builder` as its SSH target and WSL distro (or `-` for a
+Linux PC), run `tools/remote_build.sh --setup 'F:\wsl\<distro>'` once (on WSL it makes the distro there; leave the folder out
+for a Linux PC), then `tools/remote_build.sh`. It sends this checkout, uncommitted
+patches included, builds there, and brings the bundle and its debug files back to where `build.sh` leaves them.
 
 The first build takes about 30 minutes. Later builds reuse compiled files through ccache and take a few minutes.
 
