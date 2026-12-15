@@ -90,7 +90,9 @@
                 "-DCMAKE_LINKER=lld",
                 "-DENABLE_QT_TRANSLATION=ON",
                 "-DENABLE_DISCORD_RPC=ON",
-                "-DUSE_SYSTEM_SDL2=ON"
+                "-DUSE_SYSTEM_SDL2=ON",
+                "-DCMAKE_C_COMPILER_LAUNCHER=ccache",
+                "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache"
             ],
             "cleanup": [
                 "/share/man",
