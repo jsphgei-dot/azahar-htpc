@@ -18,6 +18,8 @@ Azahar, so configs, saves and Steam shortcuts keep working.
   leaving the game list open (`0005`).
 * **Audio stretching stays on by default** (`0006`). Azahar 2127 turned it off to cut sound latency, which turns any
   slowdown into crackling; stretching delays only the sound, not input.
+* **No black patches on Pokemon models** with AMD graphics: both passes that draw a model get the same depth
+  (`0007`). Upstream does this only on Apple.
 * **Everything else is Flathub's:** the manifest is Flathub's with the patch list and
   CMake's ccache launcher added (Flathub's build uses clang, which flatpak-builder's `--ccache` doesn't wrap), and `build.sh` builds it as a
   release bundle.
@@ -53,8 +55,10 @@ candidates too while the `FOLLOW_PRERELEASES` variable is `true`, Flathub's stab
 * checks the patches, and opens an issue instead of building when one needs reworking,
 * builds with a cached ccache, starts the app headless as a smoke test, and commits the synced manifest,
 * releases the bundle signed with the `AZAHAR_SIGNING_KEY` secret, as a prerelease when upstream's is one,
-* opens a pull request in the suite repo that moves Nightly's `linux/suite/azahar-release` to it (`HTPC_TOKEN` secret).
+* opens a pull request in the suite repo that moves Nightly's pin in `shared/suite/release-pins` to it (`HTPC_TOKEN` secret).
   It still needs a live dual screen test before it's merged.
+
+Start it by hand with `gh workflow run update -f force=true` to release a new patch on the version the manifest has.
 
 After that it deletes releases no branch or tag of the suite uses once they're 30 days old, keeping the newest
 (`tools/prune_releases.py`).

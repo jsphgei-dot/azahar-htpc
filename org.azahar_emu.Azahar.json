@@ -93,7 +93,8 @@
                 "-DENABLE_FFMPEG=OFF",
                 "-DUSE_SYSTEM_SDL2=ON",
                 "-DCMAKE_C_COMPILER_LAUNCHER=ccache",
-                "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache"
+                "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache",
+                "-DCMAKE_CXX_STDLIB_MODULES_JSON=/usr/lib/x86_64-linux-gnu/libstdc++.modules.json"
             ],
             "cleanup": [
                 "/share/man",
@@ -118,7 +119,8 @@
                         "patches/htpc/0003-present-thread-exit-crash.patch",
                         "patches/htpc/0004-input-shutdown-exit-crash.patch",
                         "patches/htpc/0005-secondary-window-close-closes-azahar.patch",
-                        "patches/htpc/0006-audio-stretching-on-by-default.patch"
+                        "patches/htpc/0006-audio-stretching-on-by-default.patch",
+                        "patches/htpc/0007-invariant-vertex-positions.patch"
                     ]
                 },
                 {

@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       force:
-        description: Build and release even when the version hasn't changed
+        description: Build and release the version the manifest already has, such as for a new patch
         type: boolean
         default: false
 
@@ -37,16 +37,17 @@ jobs:
         id: version
         run: |
           current=$(grep -oP 'releases/download/\K[^/]+' org.azahar_emu.Azahar.json | head -1)
-          if [ "${{ vars.FOLLOW_PRERELEASES }}" = true ]; then
+          if [ "${{ inputs.force }}" = true ]; then
+            latest=$current
+          elif [ "${{ vars.FOLLOW_PRERELEASES }}" = true ]; then
             # Newest upstream release, alphas and release candidates included
             latest=$(gh release list --repo azahar-emu/azahar --limit 20 --json tagName,publishedAt,isDraft \
               --jq '[.[] | select(.isDraft | not)] | sort_by(.publishedAt) | last | .tagName')
-            pre=$(gh release view "$latest" --repo azahar-emu/azahar --json isPrerelease --jq .isPrerelease)
             python3 tools/sync_flathub.py --upstream "$latest"
           else
             latest=$(python3 tools/sync_flathub.py)
-            pre=false
           fi
+          pre=$(gh release view "$latest" --repo azahar-emu/azahar --json isPrerelease --jq .isPrerelease)
           echo "current=$current latest=$latest prerelease=$pre"
           echo "latest=$latest" >> "$GITHUB_OUTPUT"
           echo "prerelease=$pre" >> "$GITHUB_OUTPUT"
@@ -135,7 +136,7 @@ jobs:
           git clone --quiet --branch nightly "https://x-access-token:$HTPC_TOKEN@github.com/jsphgei-dot/htpc" htpc
           cd htpc
           git switch -c "azahar/$tag"
-          echo "$tag" > linux/suite/azahar-release
+          sed -i "s/^azahar .*/azahar $tag/" shared/suite/release-pins
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -qam "build: move the patched azahar release to $tag"

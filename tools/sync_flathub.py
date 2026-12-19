@@ -20,8 +20,13 @@ HERE = Path(__file__).resolve().parent.parent
 APP = "org.azahar_emu.Azahar"
 FLATHUB = "https://github.com/flathub/org.azahar_emu.Azahar"
 UPSTREAM = "https://github.com/azahar-emu/azahar/releases/download"
+# CMake 4.5 in the KDE SDK looks for the C++ library modules under /include, so it is given their real place
+OUR_OPTS = [
+    "-DCMAKE_C_COMPILER_LAUNCHER=ccache",
+    "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache",
+    "-DCMAKE_CXX_STDLIB_MODULES_JSON=/usr/lib/x86_64-linux-gnu/libstdc++.modules.json",
+]
 # Files taken from Flathub as they are. Our own patches live in patches/htpc and are never overwritten
-CCACHE_OPTS = ["-DCMAKE_C_COMPILER_LAUNCHER=ccache", "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache"]
 FILES = [f"{APP}.json", "azahar-launcher.sh", f"{APP}.metainfo.xml"]
 
 
@@ -68,7 +73,7 @@ def main():
     sources.insert(archive + 1, {"type": "patch", "paths": patches})
     # flatpak-builder's --ccache only wraps cc and c++, and Azahar builds with clang, so CMake is told to use ccache
     opts = azahar_module(manifest).setdefault("config-opts", [])
-    opts += [o for o in CCACHE_OPTS if o not in opts]
+    opts += [o for o in OUR_OPTS if o not in opts]
     path.write_text(json.dumps(manifest, indent=4) + "\n", encoding="utf-8")
     print(sources[archive]["url"].split("/")[-2])
 

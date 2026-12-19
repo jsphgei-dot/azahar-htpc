@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Deletes old releases no version of the HTPC suite uses. A release stays while any branch or tag of the suite repo pins
-# it (linux/suite/azahar-release, or AZAHAR_TAG in linux/suite/htpc-suite-helper before that), so Stable, Nightly and every tagged version the update guard can go
-# back to still install. Of the rest, the newest stays and the others go once they are 30 days old.
+# it (in any of the files in PINS), so Stable, Nightly and every tagged version the update guard can go back to still
+# install. Of the rest, the newest stays and the others go once they are 30 days old.
 # Without a way to read the suite repo's pins it deletes nothing.
 #
 #   tools/prune_releases.py [--dry-run]    needs gh signed in, and HTPC_TOKEN when the suite repo is private
@@ -16,8 +16,12 @@ import tempfile
 
 REPO = "jsphgei-dot/azahar-htpc"
 SUITE = "jsphgei-dot/htpc"
-HELPER = "linux/suite/htpc-suite-helper"
-RELEASE = "linux/suite/azahar-release"
+# Where the suite has kept the pin, newest first
+PINS = [
+    ("shared/suite/release-pins", r"^azahar (\S+)"),
+    ("linux/suite/azahar-release", r"^(\S+)"),
+    ("linux/suite/htpc-suite-helper", r"^AZAHAR_TAG=(\S+)"),
+]
 KEEP_DAYS = 30
 
 
@@ -37,17 +41,14 @@ def pinned():
             sys.exit(f"couldn't read {SUITE}, so nothing was deleted (set HTPC_TOKEN while it is private)")
         refs = git("for-each-ref", "--format=%(refname)", "refs/heads", "refs/tags", cwd=tmp).split()
         for ref in refs:
-            tag = None
-            try:
-                tag = git("show", f"{ref}:{RELEASE}", cwd=tmp).split()[0]
-            except (subprocess.CalledProcessError, IndexError):
+            for path, pattern in PINS:
                 try:
-                    m = re.search(r"^AZAHAR_TAG=(\S+)", git("show", f"{ref}:{HELPER}", cwd=tmp), re.M)
-                    tag = m and m.group(1)
+                    found = re.search(pattern, git("show", f"{ref}:{path}", cwd=tmp), re.M)
                 except subprocess.CalledProcessError:
-                    pass  # versions from before the patched Azahar
-            if tag:
-                pins.setdefault(tag, []).append(ref.rsplit("/", 1)[-1])
+                    continue
+                if found:
+                    pins.setdefault(found.group(1), []).append(ref.rsplit("/", 1)[-1])
+                    break
     if not refs:
         sys.exit(f"{SUITE} showed no branches or tags, so nothing was deleted")
     return pins
