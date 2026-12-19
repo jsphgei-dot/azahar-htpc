@@ -20,6 +20,9 @@ Azahar, so configs, saves and Steam shortcuts keep working.
   slowdown into crackling; stretching delays only the sound, not input.
 * **No black patches on Pokemon models** with AMD graphics: both passes that draw a model get the same depth
   (`0007`). Upstream does this only on Apple.
+* **Wireless networks for games that scan for them:** The Denpa Men finds its characters in the networks around the
+  console. Azahar didn't answer that scan; now it returns made up networks that change every 5 minutes (`0008`). The PC's
+  real networks are never read.
 * **Everything else is Flathub's:** the manifest is Flathub's with the patch list and
   CMake's ccache launcher added (Flathub's build uses clang, which flatpak-builder's `--ccache` doesn't wrap), and `build.sh` builds it as a
   release bundle.

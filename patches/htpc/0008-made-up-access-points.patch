@@ -1,0 +1,181 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: jsphgei-dot <229203862+jsphgei-dot@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 14:02:54 -0800
+Subject: [PATCH 8/8] ac: answer ScanAPs with made up access points
+
+Some games build their content from the wireless networks around the console,
+such as the Antenna Tower in The Denpa Men, and found none because ScanAPs was
+not implemented. Return 6 to 10 made up networks that change every 5 minutes,
+in the layout documented at https://github.com/Gruetzig/wifi-info. The real
+networks around the PC are never read.
+---
+ src/core/hle/service/ac/ac.cpp   | 84 ++++++++++++++++++++++++++++++++
+ src/core/hle/service/ac/ac.h     | 13 +++++
+ src/core/hle/service/ac/ac_i.cpp |  2 +-
+ src/core/hle/service/ac/ac_u.cpp |  2 +-
+ 4 files changed, 99 insertions(+), 2 deletions(-)
+
+diff --git a/src/core/hle/service/ac/ac.cpp b/src/core/hle/service/ac/ac.cpp
+index 6a12090..c7c7541 100644
+--- a/src/core/hle/service/ac/ac.cpp
++++ b/src/core/hle/service/ac/ac.cpp
+@@ -2,11 +2,20 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the misc/licenses/gplv2.txt file included.
+ 
++#include <algorithm>
++#include <array>
++#include <chrono>
++#include <cstring>
++#include <random>
++#include <string>
+ #include <vector>
++#include <fmt/format.h>
+ #include "common/archives.h"
++#include "common/common_funcs.h"
+ #include "common/common_types.h"
+ #include "common/logging/log.h"
+ #include "common/settings.h"
++#include "common/swap.h"
+ #include "core/core.h"
+ #include "core/hle/ipc.h"
+ #include "core/hle/ipc_helpers.h"
+@@ -25,6 +34,59 @@ SERIALIZE_EXPORT_IMPL(Service::AC::Module)
+ SERVICE_CONSTRUCT_IMPL(Service::AC::Module)
+ 
+ namespace Service::AC {
++namespace {
++
++struct AccessPoint {
++    u32_le ssid_length;
++    std::array<char, 0x20> ssid;
++    std::array<u8, 6> mac_address;
++    INSERT_PADDING_BYTES(2);
++    u16_le signal_strength;
++    u8 signal_level;
++    u8 channel;
++    u16_le security;
++    INSERT_PADDING_BYTES(2);
++};
++static_assert(sizeof(AccessPoint) == 0x34, "AccessPoint has the wrong size");
++
++constexpr std::chrono::minutes ACCESS_POINT_LIFETIME{5};
++// The Denpa Men takes a scan that ends within a second as one that found nothing
++constexpr std::chrono::seconds SCAN_DURATION{2};
++
++// Invents the networks around the console, so the host's real ones never reach a game
++// The same ones stay for a few minutes, since a game can scan several times while it shows them
++std::vector<AccessPoint> MakeAccessPoints(u64 seed) {
++    static constexpr std::array names{"HomeNet", "Wireless", "Router",  "CoffeeShop", "Guest",
++                                      "Library", "Office",   "Airwave", "Station",    "Hotspot"};
++    static constexpr std::array<u16, 4> securities{0x0000, 0x0202, 0x0404, 0x0505};
++
++    std::mt19937_64 engine{seed};
++    const auto random = [&engine](u32 low, u32 high) {
++        return low + static_cast<u32>(engine() % (high - low + 1));
++    };
++
++    std::vector<AccessPoint> access_points(random(6, 10));
++    for (auto& access_point : access_points) {
++        const std::string ssid =
++            fmt::format("{}-{:04X}", names[random(0, names.size() - 1)], random(0, 0xFFFF));
++        access_point.ssid_length = static_cast<u32>(ssid.size());
++        std::copy(ssid.begin(), ssid.end(), access_point.ssid.begin());
++        for (u8& byte : access_point.mac_address) {
++            byte = static_cast<u8>(random(0, 0xFF));
++        }
++        // The Denpa Men skips addresses that are locally administered
++        access_point.mac_address[0] &= 0xFC;
++        access_point.signal_strength = static_cast<u16>(random(8, 70));
++        access_point.signal_level =
++            static_cast<u8>(std::min<u32>(access_point.signal_strength / 15, 3));
++        access_point.channel = static_cast<u8>(random(1, 11));
++        access_point.security = securities[random(0, securities.size() - 1)];
++    }
++    return access_points;
++}
++
++} // namespace
++
+ void Module::Interface::CreateDefaultConfig(Kernel::HLERequestContext& ctx) {
+     IPC::RequestParser rp(ctx);
+ 
+@@ -127,6 +189,28 @@ void Module::Interface::GetWifiStatus(Kernel::HLERequestContext& ctx) {
+     rb.Push<u32>(static_cast<u32>(WifiStatus::STATUS_CONNECTED_SLOT1));
+ }
+ 
++void Module::Interface::ScanAPs(Kernel::HLERequestContext& ctx) {
++    IPC::RequestParser rp(ctx);
++    const u32 size = rp.Pop<u32>();
++    rp.Skip(2, false); // ProcessId descriptor
++
++    const auto now = std::chrono::system_clock::now().time_since_epoch();
++    auto access_points = MakeAccessPoints(static_cast<u64>(now / ACCESS_POINT_LIFETIME));
++    access_points.resize(std::min(access_points.size(), size / sizeof(AccessPoint)));
++
++    std::vector<u8> buffer(access_points.size() * sizeof(AccessPoint));
++    std::memcpy(buffer.data(), access_points.data(), buffer.size());
++
++    IPC::RequestBuilder rb = rp.MakeBuilder(2, 2);
++    rb.Push(ResultSuccess);
++    rb.Push(static_cast<u32>(access_points.size()));
++    rb.PushStaticBuffer(std::move(buffer), 0);
++    ctx.SleepClientThread("ac::ScanAPs", SCAN_DURATION, nullptr);
++
++    LOG_INFO(Service_AC, "called, size={:#x}, returned {} made up access points", size,
++             access_points.size());
++}
++
+ void Module::Interface::GetInfraPriority(Kernel::HLERequestContext& ctx) {
+     IPC::RequestParser rp(ctx);
+     [[maybe_unused]] const std::vector<u8>& ac_config = rp.PopStaticBuffer();
+diff --git a/src/core/hle/service/ac/ac.h b/src/core/hle/service/ac/ac.h
+index e305fd7..b511d8c 100644
+--- a/src/core/hle/service/ac/ac.h
++++ b/src/core/hle/service/ac/ac.h
+@@ -160,6 +160,19 @@ public:
+          */
+         void GetConnectingProxyEnable(Kernel::HLERequestContext& ctx);
+ 
++        /**
++         * AC::ScanAPs service function
++         *  Inputs:
++         *      1 : Size of the output buffer
++         *      2 : ProcessId Header
++         *      64 : Output buffer size << 14 | 2
++         *      65 : Output buffer pointer
++         *  Outputs:
++         *      1 : Result of function, 0 on success, otherwise error code
++         *      2 : Number of access points written
++         */
++        void ScanAPs(Kernel::HLERequestContext& ctx);
++
+         /**
+          * AC::IsConnected service function
+          *  Outputs:
+diff --git a/src/core/hle/service/ac/ac_i.cpp b/src/core/hle/service/ac/ac_i.cpp
+index dd252e4..90312b7 100644
+--- a/src/core/hle/service/ac/ac_i.cpp
++++ b/src/core/hle/service/ac/ac_i.cpp
+@@ -22,7 +22,7 @@ AC_I::AC_I(std::shared_ptr<Module> ac) : Module::Interface(std::move(ac), "ac:i"
+         {0x000E, nullptr, "GetCurrentAPInfo"},
+         {0x0010, nullptr, "GetCurrentNZoneInfo"},
+         {0x0011, nullptr, "GetNZoneApNumService"},
+-        {0x001D, nullptr, "ScanAPs"},
++        {0x001D, &AC_I::ScanAPs, "ScanAPs"},
+         {0x0024, nullptr, "AddDenyApType"},
+         {0x0027, &AC_I::GetInfraPriority, "GetInfraPriority"},
+         {0x002D, &AC_I::SetRequestEulaVersion, "SetRequestEulaVersion"},
+diff --git a/src/core/hle/service/ac/ac_u.cpp b/src/core/hle/service/ac/ac_u.cpp
+index b81c773..2a10bab 100644
+--- a/src/core/hle/service/ac/ac_u.cpp
++++ b/src/core/hle/service/ac/ac_u.cpp
+@@ -22,7 +22,7 @@ AC_U::AC_U(std::shared_ptr<Module> ac) : Module::Interface(std::move(ac), "ac:u"
+         {0x000E, nullptr, "GetCurrentAPInfo"},
+         {0x0010, nullptr, "GetCurrentNZoneInfo"},
+         {0x0011, nullptr, "GetNZoneApNumService"},
+-        {0x001D, nullptr, "ScanAPs"},
++        {0x001D, &AC_U::ScanAPs, "ScanAPs"},
+         {0x0024, nullptr, "AddDenyApType"},
+         {0x0027, &AC_U::GetInfraPriority, "GetInfraPriority"},
+         {0x002D, &AC_U::SetRequestEulaVersion, "SetRequestEulaVersion"},

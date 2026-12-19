@@ -120,7 +120,8 @@
                         "patches/htpc/0004-input-shutdown-exit-crash.patch",
                         "patches/htpc/0005-secondary-window-close-closes-azahar.patch",
                         "patches/htpc/0006-audio-stretching-on-by-default.patch",
-                        "patches/htpc/0007-invariant-vertex-positions.patch"
+                        "patches/htpc/0007-invariant-vertex-positions.patch",
+                        "patches/htpc/0008-made-up-access-points.patch"
                     ]
                 },
                 {
