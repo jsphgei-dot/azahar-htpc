@@ -72,7 +72,7 @@ jobs:
         if: steps.version.outputs.build
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q dbus-daemon flatpak xvfb
+          sudo apt-get install -y -q dbus-daemon flatpak x11-utils xvfb
           # Ubuntu 24.04 blocks the unprivileged user namespaces bubblewrap needs
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
@@ -96,15 +96,16 @@ jobs:
         if: steps.version.outputs.build
         run: |
           flatpak install --user -y --noninteractive --bundle ~/.cache/azahar-htpc/azahar-htpc.flatpak
-          # No GPU here, so software Vulkan. Passing means Azahar started and was still running after 30 s
+          # No GPU here, so software Vulkan. Passing means Azahar opened its window and was still running after 30 s
           set +e
-          dbus-run-session -- xvfb-run -a timeout 30 flatpak run --command=azahar org.azahar_emu.Azahar
+          dbus-run-session -- xvfb-run -a tools/smoke_test.sh windows.txt
           code=$?
           set -e
           log=$(ls ~/.var/app/org.azahar_emu.Azahar/data/azahar-emu/log/azahar_log.txt 2>/dev/null || true)
           [ -n "$log" ] && head -20 "$log"
           [ "$code" = 124 ] || { echo "Azahar exited with $code before 30 s"; exit 1; }
-          [ -n "$log" ] && grep -q 'Azahar Version' "$log"
+          # Not read from the log, which Azahar only writes out on an error, so the last lines are lost when it's stopped
+          grep '"Azahar [0-9]' windows.txt
 
       - name: Commit the synced manifest
         if: steps.version.outputs.build
