@@ -72,7 +72,7 @@ jobs:
         if: steps.version.outputs.build
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q flatpak xvfb
+          sudo apt-get install -y -q dbus-daemon flatpak xvfb
           # Ubuntu 24.04 blocks the unprivileged user namespaces bubblewrap needs
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
@@ -89,7 +89,8 @@ jobs:
 
       - name: Build
         if: steps.version.outputs.build
-        run: ./build.sh
+        # The builder installs the SDK over D-Bus and the runner has no session bus
+        run: dbus-run-session -- ./build.sh
 
       - name: Smoke test
         if: steps.version.outputs.build
@@ -97,7 +98,7 @@ jobs:
           flatpak install --user -y --noninteractive --bundle ~/.cache/azahar-htpc/azahar-htpc.flatpak
           # No GPU here, so software Vulkan. Passing means Azahar started and was still running after 30 s
           set +e
-          xvfb-run -a timeout 30 flatpak run --command=azahar org.azahar_emu.Azahar
+          dbus-run-session -- xvfb-run -a timeout 30 flatpak run --command=azahar org.azahar_emu.Azahar
           code=$?
           set -e
           log=$(ls ~/.var/app/org.azahar_emu.Azahar/data/azahar-emu/log/azahar_log.txt 2>/dev/null || true)
