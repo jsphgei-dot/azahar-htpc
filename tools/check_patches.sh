@@ -2,7 +2,7 @@
 # Checks the htpc patches against the Azahar source the manifest builds, in order, so the pipeline stops on a broken patch
 # before spending an hour on a build. Each patch either applies, is already in upstream (it applies in reverse, so drop
 # it), or is broken and needs reworking by hand. Writes a Markdown report to $1 (default: stdout) and exits 1 when any
-# patch is broken or already upstream.
+# patch is broken or already upstream. SOURCE_DIR keeps the patched source there, for a build outside Flatpak
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 report=${1:-/dev/stdout}
@@ -20,9 +20,10 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 curl -fsSL --retry 3 -o "$work/src.tar.xz" "$url"
 echo "$digest  $work/src.tar.xz" | sha256sum -c --quiet -
-mkdir "$work/src"
-tar -xJf "$work/src.tar.xz" -C "$work/src" --strip-components=1
-cd "$work/src"
+src=${SOURCE_DIR:-$work/src}
+mkdir "$src"
+tar -xJf "$work/src.tar.xz" -C "$src" --strip-components=1
+cd "$src"
 git init -q && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm source
 
 failed=0

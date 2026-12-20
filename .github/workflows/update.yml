@@ -107,6 +107,20 @@ jobs:
           # Not read from the log, which Azahar only writes out on an error, so the last lines are lost when it's stopped
           grep '"Azahar [0-9]' windows.txt
 
+      - name: Restore the Windows compiler cache
+        if: steps.version.outputs.build
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/azahar-htpc/windows-ccache
+          key: windows-ccache-${{ steps.version.outputs.latest }}-${{ hashFiles('patches/htpc/*.patch') }}-${{ github.run_id }}
+          restore-keys: |
+            windows-ccache-${{ steps.version.outputs.latest }}-
+            windows-ccache-
+
+      - name: Build for Windows
+        if: steps.version.outputs.build
+        run: tools/build_windows.sh
+
       - name: Commit the synced manifest
         if: steps.version.outputs.build
         run: |

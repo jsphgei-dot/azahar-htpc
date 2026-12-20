@@ -23,6 +23,9 @@ Azahar, so configs, saves and Steam shortcuts keep working.
 * **Wireless networks for games that scan for them:** The Denpa Men finds its characters in the networks around the
   console. Azahar didn't answer that scan; now it returns made up networks that change every 5 minutes (`0008`). The PC's
   real networks are never read.
+* **The phone's cameras and microphone:** a camera source named Phone and a microphone named Phone read what
+  [Sunshine HTPC](https://github.com/jsphgei-dot/sunshine-htpc) gets from a phone, through `127.0.0.1:47995` (`0009`).
+  The PC needs no camera driver.
 * **Everything else is Flathub's:** the manifest is Flathub's with the patch list and
   CMake's ccache launcher added (Flathub's build uses clang, which flatpak-builder's `--ccache` doesn't wrap), and `build.sh` builds it as a
   release bundle.
@@ -30,15 +33,16 @@ Azahar, so configs, saves and Steam shortcuts keep working.
 ## Building and releasing
 
     ./build.sh            # builds ~/.cache/azahar-htpc/azahar-htpc.flatpak
-    ./build.sh --release  # also uploads it as the next <azahar version>-htpc<n> release
-    ./build.sh --upload   # uploads the bundle already built
+    tools/build_windows.sh  # builds ~/.cache/azahar-htpc/azahar-htpc-windows-x64.zip, with podman or docker
+    ./build.sh --release  # also uploads both as the next <azahar version>-htpc<n> release
+    ./build.sh --upload   # uploads the two already built
 
 `BUILD_JOBS=n` caps the compile jobs.
 
 To build on a faster PC, name it in `~/.config/azahar-htpc/builder` as its SSH target and WSL distro (or `-` for a
 Linux PC), run `tools/remote_build.sh --setup 'F:\wsl\<distro>'` once (on WSL it makes the distro there; leave the folder out
-for a Linux PC), then `tools/remote_build.sh`. It sends this checkout, uncommitted
-patches included, builds there, and brings the bundle and its debug files back to where `build.sh` leaves them.
+for a Linux PC), then `tools/remote_build.sh`, or `tools/remote_build.sh --windows` for the Windows build. It sends this checkout, uncommitted
+patches included, builds there, and brings the result (for Linux, its debug files too) back to where `build.sh` leaves them.
 
 The first build takes about 30 minutes. Later builds reuse compiled files through ccache and take a few minutes.
 
@@ -57,7 +61,8 @@ candidates too while the `FOLLOW_PRERELEASES` variable is `true`, Flathub's stab
 
 * checks the patches, and opens an issue instead of building when one needs reworking,
 * builds with a cached ccache, starts the app headless as a smoke test, and commits the synced manifest,
-* releases the bundle signed with the `AZAHAR_SIGNING_KEY` secret, as a prerelease when upstream's is one,
+* builds the Windows version from the same source and patches,
+* releases both signed with the `AZAHAR_SIGNING_KEY` secret, as a prerelease when upstream's is one,
 * opens a pull request in the suite repo that moves Nightly's pin in `shared/suite/release-pins` to it (`HTPC_TOKEN` secret).
   It still needs a live dual screen test before it's merged.
 

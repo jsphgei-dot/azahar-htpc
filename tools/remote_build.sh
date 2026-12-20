@@ -3,6 +3,8 @@
 # build.sh leaves it, so ./build.sh --upload works after. The app and its debug files are also unpacked into the build
 # folder, as a local build would leave them, so they can be run with flatpak build and crashes symbolized
 #
+# With --windows it makes the Windows build (tools/build_windows.sh) there instead, and brings back its zip
+#
 # The builder is one line in ~/.config/azahar-htpc/builder: the SSH target, then the WSL distro, or "-" when the target
 # is Linux itself. For example: user@windows-pc htpc-builder
 # Set it up once with tools/remote_build.sh --setup. On WSL that makes the distro too, with its disk where you say:
@@ -18,6 +20,10 @@ work=${XDG_CACHE_HOME:-$HOME/.cache}/azahar-htpc
 config=${AZAHAR_BUILDER_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/azahar-htpc/builder}
 
 read -r target distro < "$config" 2>/dev/null || { echo "no builder in $config" >&2; exit 2; }
+# Builds on one PC take turns: a second one started from this PC waits here and starts when the first ends
+mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}/htpc-build-locks"
+exec 8>"${XDG_CACHE_HOME:-$HOME/.cache}/htpc-build-locks/${target#*@}.lock"
+flock -n 8 || { echo "waiting for the build already running on ${target#*@}"; flock 8; }
 # Runs bash with the script on stdin on the builder, in its home folder
 on_builder() {
     if [ "$distro" = - ]; then ssh -o BatchMode=yes "$target" 'cd && bash -s' "$@"
@@ -31,7 +37,7 @@ if [ "${1:-}" = --setup ]; then
         ssh -o BatchMode=yes "$target" "wsl --install FedoraLinux-45 --name $distro --location $2 --no-launch"
         ssh -o BatchMode=yes "$target" "wsl -d $distro -u root -- bash -s" <<'END'
 set -e
-dnf -y -q install flatpak git tar xz gawk
+dnf -y -q install flatpak git tar xz gawk podman
 id builder >/dev/null 2>&1 || useradd -m builder
 printf '[user]\ndefault=builder\n[boot]\nsystemd=true\n' > /etc/wsl.conf
 END
@@ -63,6 +69,7 @@ if [ -d /mnt/wsl ]; then
     flock -n 9 || { echo "waiting for the other build on this PC"; flock 9; }
 fi
 echo "building with \$jobs jobs on \$(nproc) cores"
+if [ "${1:-}" = --windows ]; then exec ./azahar-htpc/tools/build_windows.sh; fi
 BUILD_JOBS=\$jobs ./azahar-htpc/build.sh
 w=\${XDG_CACHE_HOME:-\$HOME/.cache}/azahar-htpc
 flatpak build-bundle --runtime "\$w/repo" "\$w/azahar-htpc.debug.flatpak" $app.Debug
@@ -71,7 +78,9 @@ EOF
 echo "remote build took $(( (SECONDS - start) / 60 )) min $(( (SECONDS - start) % 60 )) s"
 
 mkdir -p "$work"
-for f in azahar-htpc.flatpak azahar-htpc.debug.flatpak; do
+files=(azahar-htpc.flatpak azahar-htpc.debug.flatpak)
+[ "${1:-}" = --windows ] && files=(azahar-htpc-windows-x64.zip)
+for f in "${files[@]}"; do
     on_builder > "$work/$f.part" <<EOF
 cat "\${XDG_CACHE_HOME:-\$HOME/.cache}/azahar-htpc/$f"
 EOF
@@ -82,6 +91,8 @@ EOF
     [ "$(sha256sum < "$work/$f.part" | cut -d' ' -f1)" = "$sum" ] || { echo "$f changed on the way back" >&2; exit 1; }
     mv "$work/$f.part" "$work/$f"
 done
+
+if [ "${1:-}" = --windows ]; then echo "Built $work/${files[0]}"; exit; fi
 
 # Unpacked like a local build: the app in build, its debug files in build/files/lib/debug
 rm -rf "$work/remote-repo" "$work/build"
