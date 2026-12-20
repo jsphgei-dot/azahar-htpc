@@ -19,7 +19,7 @@ rm -rf "$src/.git"
     -e CCACHE_DIR=/ccache -e CCACHE_COMPILERCHECK=content -e CCACHE_SLOPPINESS=time_macros "$image" -euc '
     .ci/win-mxe.sh
     mv build/bundle azahar
-    # Azahar's bundling leaves out what Qt's JPEG plugin needs, and without it no phone camera picture decodes
+    # Copies the libjpeg library the Qt JPEG plugin needs since the Azahar bundle leaves it out
     cp /opt/mxe/usr/x86_64-w64-mingw32.shared/bin/libjpeg-*.dll azahar/
     zip -qr azahar.zip azahar
     chmod a+r azahar.zip'
