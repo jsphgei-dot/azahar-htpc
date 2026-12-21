@@ -1,0 +1,105 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: jsphgei-dot <229203862+jsphgei-dot@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 12:00:00 -0800
+Subject: [PATCH 10/10] desktop: choose the second window layout in the layout settings
+
+the secondary display layout from patch 1 could only be set in qt-config.ini,
+so the layout page gets a second window layout list for it.
+---
+ src/citra_qt/configuration/configure_layout.cpp |  4 ++
+ src/citra_qt/configuration/configure_layout.ui  | 58 +++++++++++++++++++++++++
+ 2 files changed, 62 insertions(+)
+
+diff --git a/src/citra_qt/configuration/configure_layout.cpp b/src/citra_qt/configuration/configure_layout.cpp
+index d6914331..53b6fd23 100644
+--- a/src/citra_qt/configuration/configure_layout.cpp
++++ b/src/citra_qt/configuration/configure_layout.cpp
+@@ -133,6 +133,8 @@ void ConfigureLayout::SetConfiguration() {
+             static_cast<int>(Settings::values.layout_option.GetValue()));
+     }
+ 
++    ui->secondary_layout_combobox->setCurrentIndex(
++        static_cast<int>(Settings::values.secondary_display_layout.GetValue()));
+     ui->toggle_swap_screen->setChecked(Settings::values.swap_screen.GetValue());
+     ui->toggle_upright_screen->setChecked(Settings::values.upright_screen.GetValue());
+     ui->screen_gap->setValue(Settings::values.screen_gap.GetValue());
+@@ -175,6 +177,8 @@ void ConfigureLayout::RetranslateUI() {
+ 
+ void ConfigureLayout::ApplyConfiguration() {
+     Settings::values.large_screen_proportion = ui->large_screen_proportion->value();
++    Settings::values.secondary_display_layout = static_cast<Settings::SecondaryDisplayLayout>(
++        ui->secondary_layout_combobox->currentIndex());
+     Settings::values.screen_gap = ui->screen_gap->value();
+     Settings::values.small_screen_position = static_cast<Settings::SmallScreenPosition>(
+         ui->small_screen_position_combobox->currentIndex());
+diff --git a/src/citra_qt/configuration/configure_layout.ui b/src/citra_qt/configuration/configure_layout.ui
+index 9f262126..22c4607b 100644
+--- a/src/citra_qt/configuration/configure_layout.ui
++++ b/src/citra_qt/configuration/configure_layout.ui
+@@ -126,6 +126,64 @@
+             </layout>
+            </widget>
+           </item>
++          <item>
++           <layout class="QHBoxLayout" name="secondary_layout_group">
++            <item>
++             <widget class="QLabel" name="secondary_layout_label">
++              <property name="text">
++               <string>Second Window Layout</string>
++              </property>
++              <property name="toolTip">
++               <string>Shows the game in a second window with its own layout, such as the bottom screen only, while the main window keeps its layout.</string>
++              </property>
++             </widget>
++            </item>
++            <item>
++             <widget class="QComboBox" name="secondary_layout_combobox">
++               <item>
++                <property name="text">
++                 <string>Off</string>
++                </property>
++               </item>
++               <item>
++                <property name="text">
++                 <string>Top Screen Only</string>
++                </property>
++               </item>
++               <item>
++                <property name="text">
++                 <string>Bottom Screen Only</string>
++                </property>
++               </item>
++               <item>
++                <property name="text">
++                 <string>Side by Side</string>
++                </property>
++               </item>
++               <item>
++                <property name="text">
++                 <string>Opposite Screen Only</string>
++                </property>
++               </item>
++               <item>
++                <property name="text">
++                 <string>Original</string>
++                </property>
++               </item>
++               <item>
++                <property name="text">
++                 <string>Hybrid Screen</string>
++                </property>
++               </item>
++               <item>
++                <property name="text">
++                 <string>Large Screen</string>
++                </property>
++               </item>
++             </widget>
++            </item>
++           </layout>
++          </item>
+           <item>
+            <layout class="QHBoxLayout" name="horizontalLayout_7">
+             <item>
+-- 
+2.47.0

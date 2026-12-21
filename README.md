@@ -7,8 +7,9 @@ Azahar, so configs, saves and Steam shortcuts keep working.
 ## Changes from Flathub Azahar
 
 * **Bottom screen in its own window:** the secondary window can show its own layout, such as the bottom screen only,
-  while the main window keeps its layout (`0001`). Set `secondary_display_layout=2` with
-  `secondary_display_layout\default=false` under `[Layout]` in `qt-config.ini`.
+  while the main window keeps its layout (`0001`). Choose it under Emulation, Configure, Layout, Second Window Layout
+  (`0010`), or set `secondary_display_layout=2` with `secondary_display_layout\default=false` under `[Layout]` in
+  `qt-config.ini`.
 * **No crash on exit while the game list scans** a slow folder (`0002`).
 * **No crash on close from the Vulkan present thread:** it stops before the frames and command pool it uses are freed
   (`0003`).
