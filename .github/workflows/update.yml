@@ -92,6 +92,16 @@ jobs:
         # The builder installs the SDK over D-Bus and the runner has no session bus
         run: dbus-run-session -- ./build.sh
 
+      - name: Check the debug symbols
+        if: steps.version.outputs.build
+        # A crash on a user's PC can only be traced to a function and line with these in the binary
+        run: |
+          bin=$(find ~/.cache/azahar-htpc/build/files/bin -name azahar -type f | head -1)
+          readelf -n "$bin" | grep -q 'Build ID' || { echo "azahar has no build id"; exit 1; }
+          readelf -S "$bin" | grep -q '\.debug_line' || { echo "azahar has no line tables"; exit 1; }
+          readelf -S "$bin" | grep -q '\.symtab' || { echo "azahar has no symbols"; exit 1; }
+          ls -l "$bin"
+
       - name: Smoke test
         if: steps.version.outputs.build
         run: |

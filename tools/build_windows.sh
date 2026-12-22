@@ -14,11 +14,14 @@ rm -rf "$src" "$work/azahar-htpc-windows-x64.zip"
 SOURCE_DIR=$src "$here/tools/check_patches.sh" "$work/patches.md"
 # With a git folder there, Azahar's CMake wants its submodules from git, which the release source already has
 rm -rf "$src/.git"
+# Upstream strips the exe. Keeping its line tables and symbols lets a crash's offset be turned into a function and line
+sed -i '/strip -s/d' "$src/.ci/win-mxe.sh"
 "$engine" run --rm --user 0 --entrypoint bash --security-opt label=disable \
     -v "$src:/src" -v "$work/windows-ccache:/ccache" -w /src \
-    -e CCACHE_DIR=/ccache -e CCACHE_COMPILERCHECK=content -e CCACHE_SLOPPINESS=time_macros "$image" -euc '
+    -e CFLAGS=-g1 -e CXXFLAGS=-g1 -e CCACHE_DIR=/ccache -e CCACHE_COMPILERCHECK=content -e CCACHE_SLOPPINESS=time_macros "$image" -euc '
     .ci/win-mxe.sh
     mv build/bundle azahar
+    x86_64-w64-mingw32.shared-objdump -h azahar/azahar.exe | grep -q debug_line || { echo "azahar.exe has no line tables" >&2; exit 1; }
     # Copies the libjpeg library the Qt JPEG plugin needs since the Azahar bundle leaves it out
     cp /opt/mxe/usr/x86_64-w64-mingw32.shared/bin/libjpeg-*.dll azahar/
     zip -qr azahar.zip azahar

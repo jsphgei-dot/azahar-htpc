@@ -133,7 +133,13 @@
                     "type": "file",
                     "path": "azahar-launcher.sh"
                 }
-            ]
+            ],
+            "build-options": {
+                "cflags": "-g1",
+                "cxxflags": "-g1",
+                "ldflags": "-Wl,--build-id",
+                "no-debuginfo": true
+            }
         }
     ]
 }

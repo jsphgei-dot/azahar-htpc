@@ -26,6 +26,9 @@ OUR_OPTS = [
     "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache",
     "-DCMAKE_CXX_STDLIB_MODULES_JSON=/usr/lib/x86_64-linux-gnu/libstdc++.modules.json",
 ]
+# Line tables, symbols and a build id stay in the binary the suite installs, so a crash's stack names the function and
+# line (coredumpctl reads them there). no-debuginfo stops flatpak-builder from stripping them into a .Debug extension
+OUR_BUILD_OPTIONS = {"cflags": "-g1", "cxxflags": "-g1", "ldflags": "-Wl,--build-id", "no-debuginfo": True}
 # Files taken from Flathub as they are. Our own patches live in patches/htpc and are never overwritten
 FILES = [f"{APP}.json", "azahar-launcher.sh", f"{APP}.metainfo.xml"]
 
@@ -74,6 +77,7 @@ def main():
     # flatpak-builder's --ccache only wraps cc and c++, and Azahar builds with clang, so CMake is told to use ccache
     opts = azahar_module(manifest).setdefault("config-opts", [])
     opts += [o for o in OUR_OPTS if o not in opts]
+    azahar_module(manifest).setdefault("build-options", {}).update(OUR_BUILD_OPTIONS)
     path.write_text(json.dumps(manifest, indent=4) + "\n", encoding="utf-8")
     print(sources[archive]["url"].split("/")[-2])
 
