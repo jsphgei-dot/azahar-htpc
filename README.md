@@ -30,6 +30,8 @@ Azahar, so configs, saves and Steam shortcuts keep working.
 * **No double free at start from controllers:** the poll thread opens the connected controllers itself (`0011`).
   SDL2 on SDL3 (sdl2-compat) frees and replaces one joystick list on each `SDL_NumJoysticks` call, and the main thread
   and the poll thread both called it at start, so Azahar sometimes aborted within its first second.
+* **Games run straight from `.cia` files,** with nothing to install (`0012`). The game inside a decrypted `.cia` is read in
+  place, like one in a `.cci`. Updates and DLC still have to be installed, and an encrypted `.cia` still can't run.
 * **Debug symbols stay in:** both builds keep line tables (`-g1`) and symbols, and the Linux one a build id, so a
   crash on any PC names its function and line. On Linux `coredumpctl info` shows them, and on Windows the crash's
   offset in `azahar.exe` turns into one with `addr2line -e azahar.exe`. CI refuses to release a build without them.

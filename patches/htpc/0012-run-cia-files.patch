@@ -1,0 +1,133 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: jsphgei-dot <229203862+jsphgei-dot@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 12:00:00 -0800
+Subject: [PATCH 12/12] loader: run games straight from cia files
+
+a decrypted cia holds the same program an install would copy out of it, so the
+loader reads that program in place, as it does for a cci. updates and dlc still
+ask to be installed, and compressing or bundling a cia still takes all of it.
+---
+ src/citra_qt/citra_qt.cpp            | 13 ++++++++++++-
+ src/core/file_sys/cia_container.cpp  |  6 ++++++
+ src/core/file_sys/cia_container.h    |  3 +++
+ src/core/file_sys/ncch_container.cpp | 14 +++++++++++++-
+ src/core/loader/loader.cpp           | 10 +++++++---
+ 5 files changed, 41 insertions(+), 5 deletions(-)
+
+diff --git a/src/citra_qt/citra_qt.cpp b/src/citra_qt/citra_qt.cpp
+index d613e3a..e0bb198 100644
+--- a/src/citra_qt/citra_qt.cpp
++++ b/src/citra_qt/citra_qt.cpp
+@@ -1590,7 +1590,18 @@ void GMainWindow::BootGame(const QString& filename) {
+                           filename.startsWith(QString::fromStdString("articinio:/")) ||
+                           filename.startsWith(QString::fromStdString("articinin:/"));
+ 
+-    if (!is_artic && filename.endsWith(QStringLiteral(".cia"))) {
++    // Applications and demos run straight from the CIA, while updates and DLC have to be installed
++    const auto is_playable_cia = [&filename] {
++        const auto cia_loader = Loader::GetLoader(filename.toStdString());
++        u64 program_id{0};
++        if (!cia_loader || cia_loader->ReadProgramId(program_id) != Loader::ResultStatus::Success) {
++            return false;
++        }
++        const u32 category = static_cast<u32>(program_id >> 32);
++        return category == 0x00040000 || category == 0x00040002;
++    };
++
++    if (!is_artic && filename.endsWith(QStringLiteral(".cia")) && !is_playable_cia()) {
+         const auto answer = QMessageBox::question(
+             this, tr("CIA must be installed before usage"),
+             tr("Before using this CIA, you must install it. Do you want to install it now?"),
+diff --git a/src/core/file_sys/cia_container.cpp b/src/core/file_sys/cia_container.cpp
+index 2ed3ea7..acccc02 100644
+--- a/src/core/file_sys/cia_container.cpp
++++ b/src/core/file_sys/cia_container.cpp
+@@ -13,6 +13,12 @@
+ 
+ namespace FileSys {
+ 
++bool CIAContainer::IsCIAFile(FileUtil::IOFileBase* file) {
++    std::array<u32_le, 2> start{};
++    return file->ReadAtBytes(start.data(), sizeof(start), 0) == sizeof(start) &&
++           start[0] == CIA_HEADER_SIZE && start[1] == 0;
++}
++
+ Loader::ResultStatus CIAContainer::Load(const FileBackend& backend) {
+     std::vector<u8> header_data(sizeof(CIAHeader));
+ 
+diff --git a/src/core/file_sys/cia_container.h b/src/core/file_sys/cia_container.h
+index ec55c74..dc492e6 100644
+--- a/src/core/file_sys/cia_container.h
++++ b/src/core/file_sys/cia_container.h
+@@ -62,6 +62,9 @@ static_assert(sizeof(CIAHeader) == CIA_HEADER_SIZE, "CIA Header structure size i
+  */
+ class CIAContainer {
+ public:
++    // Checks the start of a file, since CIA files have no magic
++    static bool IsCIAFile(FileUtil::IOFileBase* file);
++
+     // Load whole CIAs outright
+     Loader::ResultStatus Load(const FileBackend& backend);
+     Loader::ResultStatus Load(FileUtil::IOFileBase* file);
+diff --git a/src/core/file_sys/ncch_container.cpp b/src/core/file_sys/ncch_container.cpp
+index 7d59d90..de1494c 100644
+--- a/src/core/file_sys/ncch_container.cpp
++++ b/src/core/file_sys/ncch_container.cpp
+@@ -13,6 +13,7 @@
+ #include "common/logging/log.h"
+ #include "common/tar_file.h"
+ #include "core/core.h"
++#include "core/file_sys/cia_container.h"
+ #include "core/file_sys/layered_fs.h"
+ #include "core/file_sys/ncch_container.h"
+ #include "core/file_sys/patch.h"
+@@ -193,7 +194,18 @@ std::unique_ptr<FileUtil::IOFileBase> NCCHContainer::AutoOpenNCCHNCSD(
+             }
+         }
+ 
+-        // 3rd: File not recognized
++        // 3rd: CIA file, whose first content is the program
++        if (CIAContainer::IsCIAFile(file.get())) {
++            CIAContainer cia;
++            if (cia.Load(std::move(file)) == Loader::ResultStatus::Success) {
++                file = cia.GetContentFile(0);
++                if (has_ncch_magic(file.get())) {
++                    return file;
++                }
++            }
++        }
++
++        // 4th: File not recognized
+         return std::make_unique<FileUtil::NullIOFile>();
+     }
+ }
+diff --git a/src/core/loader/loader.cpp b/src/core/loader/loader.cpp
+index af995f8..8b2c5eb 100644
+--- a/src/core/loader/loader.cpp
++++ b/src/core/loader/loader.cpp
+@@ -169,8 +169,8 @@ std::unique_ptr<AppLoader> GetLoader(const std::string& filename) {
+     FileType filename_type = GuessFromExtension(filename_extension);
+ 
+     if (type != filename_type) {
+-        // Do not show the error for CIA files, as their type cannot be determined.
+-        if (!(type == FileType::Unknown && filename_type == FileType::CIA)) {
++        // Do not show the error for CIA files, which are read as the program inside them.
++        if (filename_type != FileType::CIA) {
+             LOG_WARNING(Loader, "File {} has a different type than its extension.", filename);
+         }
+ 
+@@ -186,7 +186,11 @@ std::unique_ptr<AppLoader> GetLoader(const std::string& filename) {
+ 
+ Loader::AppLoader::LoaderFileInfo GetLoaderFileInfo(const std::string& filepath) {
+     Loader::AppLoader::LoaderFileInfo loader_info{};
+-    auto loader = Loader::GetLoader(filepath);
++    std::string extension;
++    Common::SplitPath(filepath, nullptr, nullptr, &extension);
++    // A CIA is compressed and bundled whole, not as the program inside it
++    auto loader = GuessFromExtension(extension) == FileType::CIA ? nullptr
++                                                                 : Loader::GetLoader(filepath);
+     if (loader) {
+         loader_info = loader->GetLoaderFileInfo();
+         loader_info.default_compress_frame_size = FileUtil::Z3DSWriteIOFile::DEFAULT_FRAME_SIZE;
+-- 
+2.54.0
