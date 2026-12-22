@@ -1,0 +1,63 @@
+From 5e4edc80b8f6c84cc65d5032d9d7e77ffbfc231c Mon Sep 17 00:00:00 2001
+From: jsphgei-dot <229203862+jsphgei-dot@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 21:42:14 -0800
+Subject: [PATCH] input: open the connected joysticks on the sdl poll thread
+
+Azahar sometimes aborted within a second of starting, with glibc's
+"malloc(): unaligned fastbin chunk detected". AddressSanitizer caught it as
+a double free of SDL's joystick list: SDL2 on SDL3 (sdl2-compat, as in the
+KDE 6.11 runtime) frees and replaces one shared list on every
+SDL_NumJoysticks call. SDLState's constructor called it on the main thread
+to open the joysticks already connected while the poll thread it had just
+started called it to pick its sleep time, so both freed the same list.
+
+Open the connected joysticks on the poll thread before it starts pumping
+events, so only that thread calls into SDL's joystick list. A binding made
+before its joystick opens keeps an empty slot that InitJoystick fills, as
+when a controller is plugged in later.
+---
+ src/input_common/sdl/sdl_impl.cpp | 22 ++++++++++++++++------
+ 1 file changed, 16 insertions(+), 6 deletions(-)
+
+diff --git a/src/input_common/sdl/sdl_impl.cpp b/src/input_common/sdl/sdl_impl.cpp
+index 86c321e4..4011bc3e 100644
+--- a/src/input_common/sdl/sdl_impl.cpp
++++ b/src/input_common/sdl/sdl_impl.cpp
+@@ -830,21 +830,31 @@ SDLState::SDLState() {
+ 
+     SDL_AddEventWatch(&SDLEventWatcher, this);
+ 
++    // Because the events for joystick connection happens before we have our event watcher
++    // added, we can just open all the joysticks right here
++    const auto open_connected_joysticks = [this] {
++        for (int i = 0; i < SDL_NumJoysticks(); ++i) {
++            InitJoystick(i);
++        }
++    };
++
+     initialized = true;
+     if (start_thread) {
+-        poll_thread = std::thread([this] {
++        // SDL2 on SDL3 (sdl2-compat) frees and replaces one shared joystick list on every
++        // SDL_NumJoysticks call, so calling it from this thread and the poll thread at once frees
++        // that list twice. The poll thread opens the connected joysticks itself, before it pumps
++        // events, so only it ever touches the list.
++        poll_thread = std::thread([this, open_connected_joysticks] {
+             using namespace std::chrono_literals;
++            open_connected_joysticks();
+             while (initialized) {
+                 SDL_PumpEvents();
+                 // Pump faster if there are controllers connected to reduce missed inputs per frame.
+                 std::this_thread::sleep_for(SDL_NumJoysticks() > 0 ? 1ms : 10ms);
+             }
+         });
+-    }
+-    // Because the events for joystick connection happens before we have our event watcher
+-    // added, we can just open all the joysticks right here
+-    for (int i = 0; i < SDL_NumJoysticks(); ++i) {
+-        InitJoystick(i);
++    } else {
++        open_connected_joysticks();
+     }
+ }
+ 

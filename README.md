@@ -27,6 +27,9 @@ Azahar, so configs, saves and Steam shortcuts keep working.
 * **The phone's cameras and microphone:** a camera source named Phone and a microphone named Phone read what
   [Sunshine HTPC](https://github.com/jsphgei-dot/sunshine-htpc) gets from a phone, through `127.0.0.1:47995` (`0009`).
   The PC needs no camera driver.
+* **No double free at start from controllers:** the poll thread opens the connected controllers itself (`0011`).
+  SDL2 on SDL3 (sdl2-compat) frees and replaces one joystick list on each `SDL_NumJoysticks` call, and the main thread
+  and the poll thread both called it at start, so Azahar sometimes aborted within its first second.
 * **Debug symbols stay in:** both builds keep line tables (`-g1`) and symbols, and the Linux one a build id, so a
   crash on any PC names its function and line. On Linux `coredumpctl info` shows them, and on Windows the crash's
   offset in `azahar.exe` turns into one with `addr2line -e azahar.exe`. CI refuses to release a build without them.
