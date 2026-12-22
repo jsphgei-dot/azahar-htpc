@@ -21,7 +21,7 @@ sed -i '/strip -s/d' "$src/.ci/win-mxe.sh"
     -e CFLAGS=-g1 -e CXXFLAGS=-g1 -e CCACHE_DIR=/ccache -e CCACHE_COMPILERCHECK=content -e CCACHE_SLOPPINESS=time_macros "$image" -euc '
     .ci/win-mxe.sh
     mv build/bundle azahar
-    x86_64-w64-mingw32.shared-objdump -h azahar/azahar.exe | grep -q debug_line || { echo "azahar.exe has no line tables" >&2; exit 1; }
+    /opt/mxe/usr/bin/x86_64-w64-mingw32.shared-objdump -h azahar/azahar.exe | grep -q debug_line || { echo "azahar.exe has no line tables" >&2; exit 1; }
     # Copies the libjpeg library the Qt JPEG plugin needs since the Azahar bundle leaves it out
     cp /opt/mxe/usr/x86_64-w64-mingw32.shared/bin/libjpeg-*.dll azahar/
     zip -qr azahar.zip azahar
