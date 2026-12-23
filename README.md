@@ -32,6 +32,8 @@ Azahar, so configs, saves and Steam shortcuts keep working.
   and the poll thread both called it at start, so Azahar sometimes aborted within its first second.
 * **Games run straight from `.cia` files,** with nothing to install (`0012`). The game inside a decrypted `.cia` is read in
   place, like one in a `.cci`. Updates and DLC still have to be installed, and an encrypted `.cia` still can't run.
+* **No vanishing model pieces with Intel Gen11 graphics on Linux:** Vulkan shaders always go through the optimizer there, whatever
+  the setting says (`0013`). Without it, The Denpa Men's trees and buildings flicker on Ice Lake.
 * **Debug symbols stay in:** both builds keep line tables (`-g1`) and symbols, and the Linux one a build id, so a
   crash on any PC names its function and line. On Linux `coredumpctl info` shows them, and on Windows the crash's
   offset in `azahar.exe` turns into one with `addr2line -e azahar.exe`. CI refuses to release a build without them.

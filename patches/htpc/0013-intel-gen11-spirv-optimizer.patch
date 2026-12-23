@@ -1,0 +1,116 @@
+From b4d626b3341d3b5f48493ff39b6430b49f170878 Mon Sep 17 00:00:00 2001
+From: jsphgei-dot <229203862+jsphgei-dot@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 15:48:03 -0800
+Subject: [PATCH] renderer_vulkan: always optimize shaders on Intel Gen11 with
+ Mesa
+
+The Denpa Men loses pieces of its models for single frames on Intel Ice Lake
+graphics with Vulkan. It needs the game's vertex shaders to run on the GPU, with
+accurate multiplication on and the SPIR-V optimizer off, which is the default.
+With the optimizer on the models stay whole, so it stays on for this generation.
+The shader profile records it, so cached shaders are built again.
+---
+ src/video_core/renderer_vulkan/vk_instance.h        |  7 +++++++
+ .../renderer_vulkan/vk_pipeline_cache.cpp           |  4 +++-
+ src/video_core/renderer_vulkan/vk_shader_util.cpp   | 13 ++++++++++++-
+ src/video_core/renderer_vulkan/vk_shader_util.h     |  6 ++++++
+ 4 files changed, 28 insertions(+), 2 deletions(-)
+
+diff --git a/src/video_core/renderer_vulkan/vk_instance.h b/src/video_core/renderer_vulkan/vk_instance.h
+index 80682ca..18a4baf 100644
+--- a/src/video_core/renderer_vulkan/vk_instance.h
++++ b/src/video_core/renderer_vulkan/vk_instance.h
+@@ -196,6 +196,13 @@ public:
+         return properties.deviceID;
+     }
+ 
++    /// Returns true for Intel Gen11 graphics (Ice Lake, Elkhart Lake and Jasper Lake) with Mesa's driver
++    bool IsIntelGen11Mesa() const {
++        const u32 family = properties.deviceID >> 8;
++        return driver_id == vk::DriverId::eIntelOpenSourceMESA &&
++               (family == 0x8A || family == 0x45 || family == 0x4E);
++    }
++
+     /// Returns the driver ID.
+     vk::DriverId GetDriverID() const {
+         return driver_id;
+diff --git a/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp b/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp
+index 675bb4c..a626d94 100644
+--- a/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp
++++ b/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp
+@@ -97,6 +97,8 @@ PipelineCache::PipelineCache(const Instance& instance_, Scheduler& scheduler_,
+           instance, vk::ShaderStageFlagBits::eVertex,
+           GLSL::GenerateTrivialVertexShader(instance.IsShaderClipDistanceSupported(), true)} {
+     scheduler.RegisterOnDispatch([this] { update_queue.Flush(); });
++    // Models lose pieces at random on these GPUs when Mesa gets unoptimized vertex shaders.
++    RequireSpirvOptimizer(instance.IsIntelGen11Mesa());
+     profile = Pica::Shader::Profile{
+         .enable_accurate_mul = false,
+         .has_separable_shaders = true,
+@@ -108,7 +110,7 @@ PipelineCache::PipelineCache(const Instance& instance_, Scheduler& scheduler_,
+         .has_blend_minmax_factor = false,
+         .has_minus_one_to_one_range = false,
+         .has_logic_op = !instance.NeedsLogicOpEmulation(),
+-        .vk_disable_spirv_optimizer = Settings::values.disable_spirv_optimizer.GetValue(),
++        .vk_disable_spirv_optimizer = IsSpirvOptimizerDisabled(),
+         .vk_use_spirv_generator = Settings::values.spirv_shader_gen.GetValue(),
+         .is_vulkan = true,
+     };
+diff --git a/src/video_core/renderer_vulkan/vk_shader_util.cpp b/src/video_core/renderer_vulkan/vk_shader_util.cpp
+index 1c78af3..61cf352 100644
+--- a/src/video_core/renderer_vulkan/vk_shader_util.cpp
++++ b/src/video_core/renderer_vulkan/vk_shader_util.cpp
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv2 or any later version
+ // Refer to the misc/licenses/gplv2.txt file included.
+ 
++#include <atomic>
+ #include <memory>
+ #include <SPIRV/GlslangToSpv.h>
+ #include <glslang/Include/ResourceLimits.h>
+@@ -160,6 +161,16 @@ bool InitializeCompiler() {
+ }
+ } // Anonymous namespace
+ 
++static std::atomic_bool optimizer_required{false};
++
++void RequireSpirvOptimizer(bool required) {
++    optimizer_required = required;
++}
++
++bool IsSpirvOptimizerDisabled() {
++    return Settings::values.disable_spirv_optimizer.GetValue() && !optimizer_required;
++}
++
+ std::vector<u32> CompileGLSL(std::string_view code, vk::ShaderStageFlagBits stage,
+                              std::string_view premable) {
+     if (!InitializeCompiler()) {
+@@ -205,7 +216,7 @@ std::vector<u32> CompileGLSL(std::string_view code, vk::ShaderStageFlagBits stag
+     glslang::SpvOptions options;
+ 
+     // Controls optimizations on the generated SPIR-V code.
+-    options.disableOptimizer = Settings::values.disable_spirv_optimizer.GetValue();
++    options.disableOptimizer = IsSpirvOptimizerDisabled();
+     options.validate = false;
+     options.optimizeSize = true;
+ 
+diff --git a/src/video_core/renderer_vulkan/vk_shader_util.h b/src/video_core/renderer_vulkan/vk_shader_util.h
+index 7c2972d..91c34b5 100644
+--- a/src/video_core/renderer_vulkan/vk_shader_util.h
++++ b/src/video_core/renderer_vulkan/vk_shader_util.h
+@@ -10,6 +10,12 @@
+ 
+ namespace Vulkan {
+ 
++/// Keeps the SPIR-V optimizer on whatever the settings say, for drivers that need it
++void RequireSpirvOptimizer(bool required);
++
++/// Returns whether GLSL is turned into SPIR-V without the optimizer
++bool IsSpirvOptimizerDisabled();
++
+ /**
+  * @brief Creates a vulkan shader module from GLSL by converting it to SPIR-V using glslang.
+  * @param code The string containing GLSL code.
+-- 
+2.56.1
+

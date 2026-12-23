@@ -124,7 +124,8 @@
                         "patches/htpc/0008-made-up-access-points.patch",
                         "patches/htpc/0009-phone-camera-and-microphone.patch",
                         "patches/htpc/0011-sdl-joysticks-on-poll-thread.patch",
-                        "patches/htpc/0012-run-cia-files.patch"
+                        "patches/htpc/0012-run-cia-files.patch",
+                        "patches/htpc/0013-intel-gen11-spirv-optimizer.patch"
                     ]
                 },
                 {
