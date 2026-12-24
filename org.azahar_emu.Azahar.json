@@ -108,8 +108,8 @@
             "sources": [
                 {
                     "type": "archive",
-                    "url": "https://github.com/azahar-emu/azahar/releases/download/2127.1.1/azahar-unified-source-2127.1.1.tar.xz",
-                    "sha256": "ec69549178fe097c26f9a9146f57585ae0134e57f9f3d7ccb2309168d2d6659e"
+                    "url": "https://github.com/azahar-emu/azahar/releases/download/2128.0-alpha1/azahar-unified-source-2128.0-alpha1.tar.xz",
+                    "sha256": "eb14904ae6a802f72df35dec6f6225a9f60abe968cc5065feacd3a7ea97539d6"
                 },
                 {
                     "type": "patch",
@@ -123,6 +123,7 @@
                         "patches/htpc/0007-invariant-vertex-positions.patch",
                         "patches/htpc/0008-made-up-access-points.patch",
                         "patches/htpc/0009-phone-camera-and-microphone.patch",
+                        "patches/htpc/0010-second-window-layout-setting.patch",
                         "patches/htpc/0011-sdl-joysticks-on-poll-thread.patch",
                         "patches/htpc/0012-run-cia-files.patch",
                         "patches/htpc/0013-intel-gen11-spirv-optimizer.patch"
