@@ -14,12 +14,13 @@ little; input timing is unchanged. Restore the old default.
  1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/src/common/settings.h b/src/common/settings.h
+index 8a934426..463019c1 100644
 --- a/src/common/settings.h
 +++ b/src/common/settings.h
-@@ -679,7 +679,7 @@
-     // Audio
+@@ -686,7 +686,7 @@ struct Values {
      bool audio_muted;
      SwitchableSetting<AudioEmulation> audio_emulation{AudioEmulation::HLE, Keys::audio_emulation};
+     SwitchableSetting<bool> enable_dsp_lle_jit{true, Keys::enable_dsp_lle_jit};
 -    SwitchableSetting<bool> enable_audio_stretching{false, Keys::enable_audio_stretching};
 +    SwitchableSetting<bool> enable_audio_stretching{true, Keys::enable_audio_stretching};
      SwitchableSetting<bool> enable_realtime_audio{false, Keys::enable_realtime_audio};

@@ -8,20 +8,20 @@ they need no virtual camera or microphone driver on Linux or Windows. A source
 is on at the phone only while a game uses it.
 ---
 diff --git a/src/audio_core/CMakeLists.txt b/src/audio_core/CMakeLists.txt
-index f5cf72c..c092afb 100644
+index 2c517cbb..98c9710c 100644
 --- a/src/audio_core/CMakeLists.txt
 +++ b/src/audio_core/CMakeLists.txt
-@@ -31,6 +31,8 @@ add_library(audio_core STATIC EXCLUDE_FROM_ALL
+@@ -34,6 +34,8 @@ add_library(audio_core STATIC EXCLUDE_FROM_ALL
      interpolate.h
      null_input.h
      null_sink.h
 +    phone_input.cpp
 +    phone_input.h
+     polyphase_tables.h
      precompiled_headers.h
      sink.h
-     sink_details.cpp
 diff --git a/src/audio_core/input_details.cpp b/src/audio_core/input_details.cpp
-index 4e892f5..4c3dca1 100644
+index 4e892f58..4c3dca14 100644
 --- a/src/audio_core/input_details.cpp
 +++ b/src/audio_core/input_details.cpp
 @@ -8,6 +8,7 @@
@@ -45,7 +45,7 @@ index 4e892f5..4c3dca1 100644
                   [](Core::System& system, std::string_view device_id) -> std::unique_ptr<Input> {
                       return std::make_unique<StaticInput>();
 diff --git a/src/audio_core/input_details.h b/src/audio_core/input_details.h
-index 0e6fc8d..f23bd41 100644
+index 0e6fc8d4..f23bd412 100644
 --- a/src/audio_core/input_details.h
 +++ b/src/audio_core/input_details.h
 @@ -27,6 +27,7 @@ enum class InputType : u32 {
@@ -58,7 +58,7 @@ index 0e6fc8d..f23bd41 100644
  struct InputDetails {
 diff --git a/src/audio_core/phone_input.cpp b/src/audio_core/phone_input.cpp
 new file mode 100644
-index 0000000..d83ce9c
+index 00000000..d83ce9cc
 --- /dev/null
 +++ b/src/audio_core/phone_input.cpp
 @@ -0,0 +1,76 @@
@@ -140,7 +140,7 @@ index 0000000..d83ce9c
 +} // namespace AudioCore
 diff --git a/src/audio_core/phone_input.h b/src/audio_core/phone_input.h
 new file mode 100644
-index 0000000..dba0093
+index 00000000..dba00939
 --- /dev/null
 +++ b/src/audio_core/phone_input.h
 @@ -0,0 +1,40 @@
@@ -185,7 +185,7 @@ index 0000000..dba0093
 +
 +} // namespace AudioCore
 diff --git a/src/citra_qt/CMakeLists.txt b/src/citra_qt/CMakeLists.txt
-index 8723f05..70312d7 100644
+index 8bd412af..aee0a31f 100644
 --- a/src/citra_qt/CMakeLists.txt
 +++ b/src/citra_qt/CMakeLists.txt
 @@ -21,6 +21,8 @@ add_library(citra_qt STATIC EXCLUDE_FROM_ALL
@@ -199,7 +199,7 @@ index 8723f05..70312d7 100644
      camera/qt_camera_base.cpp
 diff --git a/src/citra_qt/camera/phone_camera.cpp b/src/citra_qt/camera/phone_camera.cpp
 new file mode 100644
-index 0000000..844f87a
+index 00000000..844f87a3
 --- /dev/null
 +++ b/src/citra_qt/camera/phone_camera.cpp
 @@ -0,0 +1,63 @@
@@ -268,7 +268,7 @@ index 0000000..844f87a
 +} // namespace Camera
 diff --git a/src/citra_qt/camera/phone_camera.h b/src/citra_qt/camera/phone_camera.h
 new file mode 100644
-index 0000000..f29ef80
+index 00000000..f29ef80e
 --- /dev/null
 +++ b/src/citra_qt/camera/phone_camera.h
 @@ -0,0 +1,44 @@
@@ -317,7 +317,7 @@ index 0000000..f29ef80
 +
 +} // namespace Camera
 diff --git a/src/citra_qt/citra_qt.cpp b/src/citra_qt/citra_qt.cpp
-index f60a108..a076adc 100644
+index f47cc384..15c07aad 100644
 --- a/src/citra_qt/citra_qt.cpp
 +++ b/src/citra_qt/citra_qt.cpp
 @@ -44,6 +44,7 @@
@@ -328,7 +328,7 @@ index f60a108..a076adc 100644
  #include "citra_qt/camera/still_image_camera.h"
  #include "citra_qt/citra_qt.h"
  #include "citra_qt/compatibility_list.h"
-@@ -417,6 +418,7 @@ GMainWindow::GMainWindow(Core::System& system_)
+@@ -420,6 +421,7 @@ GMainWindow::GMainWindow(Core::System& system_)
  
      // Register CameraFactory
      qt_cameras = std::make_shared<Camera::QtMultimediaCameraHandlerFactory>();
@@ -336,7 +336,7 @@ index f60a108..a076adc 100644
      Camera::RegisterFactory("image", std::make_unique<Camera::StillImageCameraFactory>());
      Camera::RegisterFactory("qt", std::make_unique<Camera::QtMultimediaCameraFactory>(qt_cameras));
  
-@@ -1784,7 +1786,10 @@ void GMainWindow::ShutdownGame() {
+@@ -1797,7 +1799,10 @@ void GMainWindow::ShutdownGame() {
      emit EmulationStopping();
  
      // Wait for emulation thread to complete and delete it
@@ -347,9 +347,9 @@ index f60a108..a076adc 100644
 +    }
      emu_thread = nullptr;
  
-     system.EjectCartridge();
+ #ifdef ENABLE_SURFACE_VIEWER
 diff --git a/src/citra_qt/configuration/configure_camera.cpp b/src/citra_qt/configuration/configure_camera.cpp
-index 2904554..75644f0 100644
+index 2904554b..75644f0d 100644
 --- a/src/citra_qt/configuration/configure_camera.cpp
 +++ b/src/citra_qt/configuration/configure_camera.cpp
 @@ -20,10 +20,11 @@
@@ -384,7 +384,7 @@ index 2904554..75644f0 100644
          config = ui->camera_file->text().toStdString();
      }
 diff --git a/src/citra_qt/configuration/configure_camera.h b/src/citra_qt/configuration/configure_camera.h
-index 91c24e9..1f3daee 100644
+index 91c24e95..1f3daee0 100644
 --- a/src/citra_qt/configuration/configure_camera.h
 +++ b/src/citra_qt/configuration/configure_camera.h
 @@ -35,7 +35,7 @@ public slots:
@@ -397,7 +397,7 @@ index 91c24e9..1f3daee 100644
      void RecordConfig();
      /// Updates camera mode
 diff --git a/src/citra_qt/configuration/configure_camera.ui b/src/citra_qt/configuration/configure_camera.ui
-index e9c43bf..80dceb5 100644
+index e9c43bf8..80dceb5f 100644
 --- a/src/citra_qt/configuration/configure_camera.ui
 +++ b/src/citra_qt/configuration/configure_camera.ui
 @@ -151,6 +151,11 @@
@@ -413,7 +413,7 @@ index e9c43bf..80dceb5 100644
          </item>
         </layout>
 diff --git a/src/common/CMakeLists.txt b/src/common/CMakeLists.txt
-index 5a00858..37368d1 100644
+index 5a00858d..37368d1b 100644
 --- a/src/common/CMakeLists.txt
 +++ b/src/common/CMakeLists.txt
 @@ -63,6 +63,8 @@ add_library(citra_common STATIC EXCLUDE_FROM_ALL
@@ -427,7 +427,7 @@ index 5a00858..37368d1 100644
      precompiled_headers.h
 diff --git a/src/common/phone_link.cpp b/src/common/phone_link.cpp
 new file mode 100644
-index 0000000..6894cb0
+index 00000000..6894cb04
 --- /dev/null
 +++ b/src/common/phone_link.cpp
 @@ -0,0 +1,106 @@
@@ -539,7 +539,7 @@ index 0000000..6894cb0
 +} // namespace Common
 diff --git a/src/common/phone_link.h b/src/common/phone_link.h
 new file mode 100644
-index 0000000..e288f6d
+index 00000000..e288f6dc
 --- /dev/null
 +++ b/src/common/phone_link.h
 @@ -0,0 +1,38 @@
