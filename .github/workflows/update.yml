@@ -57,19 +57,27 @@ jobs:
 
       - name: Check the patches
         if: steps.version.outputs.build
+        id: patches
+        # Broken patches fail the run once for each version, with an issue. While it's open, later daily runs stop here
         run: |
-          if ! tools/check_patches.sh report.md; then
-            cat report.md
-            title="Patches need work for Azahar ${{ steps.version.outputs.latest }}"
-            if [ -z "$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[].number')" ]; then
-              gh issue create --title "$title" --body-file report.md
-            fi
-            exit 1
+          title="Patches need work for Azahar ${{ steps.version.outputs.latest }}"
+          open=$(gh issue list --state open --limit 100 --json number,title | jq --arg t "$title" '.[] | select(.title == $t) | .number')
+          if tools/check_patches.sh report.md; then
+            cat report.md >> "$GITHUB_STEP_SUMMARY"
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+            for issue in $open; do gh issue close "$issue" --comment "The patches apply again."; done
+            exit
           fi
-          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          cat report.md
+          if [ -n "$open" ] && [ "${{ github.event_name }}" = schedule ]; then
+            echo "::warning::$title, see issue $open"
+            exit
+          fi
+          [ -n "$open" ] || gh issue create --title "$title" --body-file report.md
+          exit 1
 
       - name: Set up Flatpak
-        if: steps.version.outputs.build
+        if: steps.patches.outputs.ok
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q dbus-daemon flatpak x11-utils xvfb
@@ -78,7 +86,7 @@ jobs:
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 
       - name: Restore the compiler cache
-        if: steps.version.outputs.build
+        if: steps.patches.outputs.ok
         uses: actions/cache@v4
         with:
           path: ~/.cache/azahar-htpc/state/ccache
@@ -88,12 +96,12 @@ jobs:
             ccache-
 
       - name: Build
-        if: steps.version.outputs.build
+        if: steps.patches.outputs.ok
         # The builder installs the SDK over D-Bus and the runner has no session bus
         run: dbus-run-session -- ./build.sh
 
       - name: Check the debug symbols
-        if: steps.version.outputs.build
+        if: steps.patches.outputs.ok
         # A crash on a user's PC can only be traced to a function and line with these in the binary
         run: |
           bin=$(find ~/.cache/azahar-htpc/build/files/bin -name azahar -type f | head -1)
@@ -103,7 +111,7 @@ jobs:
           ls -l "$bin"
 
       - name: Smoke test
-        if: steps.version.outputs.build
+        if: steps.patches.outputs.ok
         run: |
           flatpak install --user -y --noninteractive --bundle ~/.cache/azahar-htpc/azahar-htpc.flatpak
           # No GPU here, so software Vulkan. Passing means Azahar opened its window and was still running after 30 s
@@ -118,7 +126,7 @@ jobs:
           grep '"Azahar [0-9]' windows.txt
 
       - name: Restore the Windows compiler cache
-        if: steps.version.outputs.build
+        if: steps.patches.outputs.ok
         uses: actions/cache@v4
         with:
           path: ~/.cache/azahar-htpc/windows-ccache
@@ -128,11 +136,11 @@ jobs:
             windows-ccache-
 
       - name: Build for Windows
-        if: steps.version.outputs.build
+        if: steps.patches.outputs.ok
         run: tools/build_windows.sh
 
       - name: Commit the synced manifest
-        if: steps.version.outputs.build
+        if: steps.patches.outputs.ok
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -140,7 +148,7 @@ jobs:
           git diff --cached --quiet || { git commit -m "build: azahar ${{ steps.version.outputs.latest }} from flathub" && git push; }
 
       - name: Release
-        if: steps.version.outputs.build
+        if: steps.patches.outputs.ok
         id: release
         env:
           AZAHAR_SIGNING_KEY: ${{ secrets.AZAHAR_SIGNING_KEY }}
@@ -154,7 +162,7 @@ jobs:
           echo "tag=$(grep -oP '^Released \K\S+' release.log)" >> "$GITHUB_OUTPUT"
 
       - name: Open the suite pin pull request
-        if: steps.version.outputs.build && env.HAS_HTPC_TOKEN == 'true'
+        if: steps.patches.outputs.ok && env.HAS_HTPC_TOKEN == 'true'
         env:
           HTPC_TOKEN: ${{ secrets.HTPC_TOKEN }}
         run: |

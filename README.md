@@ -70,12 +70,14 @@ Then build, test and release.
 `.github/workflows/update.yml` runs every day. When upstream Azahar has a newer release (alphas and release
 candidates too while the `FOLLOW_PRERELEASES` variable is `true`, Flathub's stable releases otherwise), it:
 
-* checks the patches, and opens an issue instead of building when one needs reworking,
+* checks the patches, and when one needs reworking, fails once with an issue instead of building. Later daily runs stop
+  there until the patches apply again, which closes the issue,
 * builds with a cached ccache, starts the app headless as a smoke test, and commits the synced manifest,
 * builds the Windows version from the same source and patches,
 * releases both signed with the `AZAHAR_SIGNING_KEY` secret, as a prerelease when upstream's is one,
 * opens a pull request in the suite repo that moves Nightly's pin in `shared/suite/release-pins` to it (`HTPC_TOKEN` secret).
-  It still needs a live dual screen test before it's merged.
+  It still needs a live dual screen test before it's merged. Without the secret the suite repo's own daily check opens an
+  issue about the new build instead.
 
 Start it by hand with `gh workflow run update -f force=true` to release a new patch on the version the manifest has.
 
