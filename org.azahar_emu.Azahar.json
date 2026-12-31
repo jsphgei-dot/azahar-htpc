@@ -108,8 +108,8 @@
             "sources": [
                 {
                     "type": "archive",
-                    "url": "https://github.com/azahar-emu/azahar/releases/download/2128.0-alpha1/azahar-unified-source-2128.0-alpha1.tar.xz",
-                    "sha256": "eb14904ae6a802f72df35dec6f6225a9f60abe968cc5065feacd3a7ea97539d6"
+                    "url": "https://github.com/azahar-emu/azahar/releases/download/2128.0-alpha2/azahar-unified-source-2128.0-alpha2.tar.xz",
+                    "sha256": "b76ed6af6c761bfa3dcf5293e23dc0c51c31b135303b06fbff1649d040d9da0b"
                 },
                 {
                     "type": "patch",
@@ -126,7 +126,8 @@
                         "patches/htpc/0010-second-window-layout-setting.patch",
                         "patches/htpc/0011-sdl-joysticks-on-poll-thread.patch",
                         "patches/htpc/0012-run-cia-files.patch",
-                        "patches/htpc/0013-intel-gen11-spirv-optimizer.patch"
+                        "patches/htpc/0013-intel-gen11-spirv-optimizer.patch",
+                        "patches/htpc/0014-clang-atomic-region-info.patch"
                     ]
                 },
                 {
