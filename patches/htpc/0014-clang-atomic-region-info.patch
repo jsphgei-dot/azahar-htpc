@@ -1,0 +1,29 @@
+From af2aaa13d78ea665d54533dc654e475f32a88110 Mon Sep 17 00:00:00 2001
+From: jsphgei-dot <229203862+jsphgei-dot@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 11:59:03 -0800
+Subject: [PATCH] memory: fix the build with Clang and libstdc++
+
+std::atomic needs a type with a default constructor. Clang doesn't count a
+defaulted one with member initializers until the enclosing class is complete, so
+the cached region info in MemorySystem didn't compile. An empty constructor
+sets the same values.
+---
+ src/core/memory.h | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/core/memory.h b/src/core/memory.h
+index b74e2183..17a22beb 100644
+--- a/src/core/memory.h
++++ b/src/core/memory.h
+@@ -735,7 +735,7 @@ private:
+         PAddr region_start{};
+         PAddr region_end{};
+ 
+-        PhysMemRegionInfo() = default;
++        PhysMemRegionInfo() {}
+ 
+         PhysMemRegionInfo(const std::shared_ptr<BackingMem>* mem, PAddr reg_start, size_t reg_size)
+             : backing_mem(mem), region_start{reg_start},
+-- 
+2.56.1
+
